@@ -1,0 +1,168 @@
+# Estado del Proyecto — SaaS de Restaurantes
+
+**Fecha:** 15 de diciembre de 2026  
+**Sprint actual:** Sprint 1 — Fundación y arquitectura multi-tenant (EN PROGRESO, no completado)  
+**Versión:** 1.0.0 (planeación y código base)  
+
+---
+
+## Resumen ejecutivo
+
+Se completó la segunda iteración de arquitectura y se autorizó formalmente el inicio del Sprint 1 mediante el documento `AUTORIZACIÓN FORMAL — INICIO DEL SPRINT 1` (decisiones D1–D7 aprobadas). Se implementó la base del proyecto Node.js + TypeScript, las migraciones SQL con RLS, la capa de acceso a datos con contexto de tenant por transacción, y las pruebas automatizadas de aislamiento multi-tenant. **Sin embargo, las pruebas no pudieron ejecutarse** porque no hay un servidor PostgreSQL disponible en este entorno (sin privilegios de root ni Docker). El Sprint 1 no puede declararse terminado hasta que las pruebas de aislamiento pasen.
+
+---
+
+## Decisiones aprobadas (D1–D13)
+
+| ID | Decisión | Valor aprobado |
+|----|----------|----------------|
+| D1 | Lenguaje y framework backend | Node.js + TypeScript, monolito modular, PostgreSQL, RLS |
+| D2 | Registro de restaurantes | Self-registration + alta manual SaaS, verificación de email, estados pending/active |
+| D3 | Impuestos | Precios con impuestos incluidos por defecto, configurables por restaurante, snapshots en histórico |
+| D4 | Métodos de pago | Efectivo, tarjeta (terminal física), transferencia, otros; pagos parciales; sin pasarela en línea; sin datos de tarjeta |
+| D5 | Propinas | Opcionales, importe fijo o porcentaje, separadas del consumo, asociadas al pago, sin reparto automático |
+| D6 | Cancelaciones | Cliente solicita, mesero autoriza, registro de quién/quién/motivo, sin borrar historial |
+| D7 | Aprobación de pedidos | Requerida del mesero antes de cocina (`pending → accepted`), registro de quién aprobó |
+| D8 | Mecanismo de tiempo real | SSE recomendado para notificaciones servidor→cliente/cocina/admin. WebSockets solo si hay necesidad bidireccional que SSE no cubre. |
+| D9 | Proveedor de hosting y base de datos | Hostinger (VPS preferido). Backend Node.js + TypeScript, PostgreSQL principal, SSE si el servidor lo permite, Docker para servicios. No se asume plan específico contratado. Tamaño del VPS pendiente de estimación de carga, usuarios concurrentes y presupuesto. |
+| D10 | FORCE RLS en tablas críticas | Aprobado. Activar `FORCE ROW LEVEL SECURITY` en tablas multi-tenant. Rol de aplicación no elude RLS. |
+| D11 | Alcance del reporte de utilidad estimada | Mostrar solo con costos suficientes y confiables. Diferenciar ventas, costos y utilidad estimada. No presentar como resultado contable definitivo. |
+| D12 | División de cuenta en el MVP | Aprobada. Clientes pagan por separado, selección de productos/cantidades por persona, pagos parciales, idempotencia, trazabilidad, importe personalizado permitido. |
+| D13 | Sesiones simultáneas por mesa | Una sesión activa por mesa, múltiples dispositivos/participantes asociados. Todos los pedidos a la misma sesión. No cerrar sesión con saldo pendiente. Revocar device-tokens al cierre, QR permanente no se invalida. |
+
+---
+
+## Decisiones pendientes (D14–D18)
+
+| ID | Decisión | Estado |
+|----|----------|--------|
+| D14 | Pago en línea / pasarela de suscripción | Pendiente |
+| D15 | Facturación electrónica CFDI | Pendiente |
+| D16 | División de cuenta en la interfaz | Ahora en MVP (D12) |
+| D17 | Inventario avanzado | Pendiente |
+| D18 | Delivery y reservas | Pendiente |
+
+---
+
+## Sprint actual — Sprint 1: Fundación y multi-tenant
+
+**Prioridades autorizadas:**
+1. Configuración del proyecto Node.js + TypeScript ✅ (hecho)
+2. Estructura modular del backend ✅ (hecho)
+3. Configuración de PostgreSQL y migraciones ✅ (archivos creados, no ejecutados por falta de servidor)
+4. Roles de base de datos y estrategia multi-tenant ✅ (archivos creados, no ejecutados por falta de servidor)
+5. Implementación de RLS y contexto transaccional mediante SET LOCAL ✅ (código implementado, no probado contra BD real)
+6. Preparación de PgBouncer ✅ (docker-compose creado, no probado)
+7. Pruebas automatizadas de aislamiento entre restaurantes ✅ (código escrito, no ejecutado por falta de PostgreSQL)
+
+**Condiciones obligatorias del Sprint 1:**
+- [ ] Pruebas de aislamiento multi-tenant satisfechas → **NO VERIFICADAS** (no se pudo ejecutar PostgreSQL)
+- [ ] Rol de aplicación sin BYPASSRLS → Implementado en migración 003, no probado contra BD real
+- [ ] Contexto de restaurante no filtra entre transacciones → Implementado con `SET LOCAL`, no probado contra BD real
+- [ ] No implementar funcionalidades de otros sprints → Respetado
+- [ ] No modificar decisiones arquitectónicas aprobadas sin autorización → Respetado
+
+---
+
+## Archivos creados en esta sesión
+
+### Configuración raíz
+- `package.json` — Dependencias del proyecto (Node.js 20, TypeScript, pg, dotenv, bcryptjs, jsonwebtoken, zod, Jest)
+- `tsconfig.json` — Configuración TypeScript estricto
+- `jest.config.ts` — Configuración de pruebas con globalSetup/globalTeardown
+- `.env.example` — Variables de entorno (DB, PgBouncer, JWT, CORS)
+- `docker-compose.yml` — PostgreSQL 16 + PgBouncer (modo transacción)
+
+### Código fuente (`src/`)
+- `src/index.ts` — Punto de entrada, health check, verificación de RLS
+- `src/shared/db/connection.ts` — Pool pg, `withTenantContext` (SET LOCAL), `withTransaction`, `assertTenantContext`
+- `src/shared/db/index.ts` — Re-exportador
+- `src/shared/middleware/tenant-middleware.ts` — `runWithRestaurant`, `validateUserRestaurantAccess`, `getRestaurantIdForUser`
+- `src/shared/errors/index.ts` — Clases de error (AppError, NotFoundError, ValidationError, UnauthorizedError, ForbiddenError, TenantIsolationError, ConflictError)
+- `src/modules/platform/users/repository.ts` — CRUD de usuarios (plataforma)
+- `src/modules/restaurant/restaurants/repository.ts` — CRUD de restaurantes con contexto de tenant
+
+### Carpetas de módulos creadas (vacías, para futuros sprints)
+- `src/modules/platform/roles/`
+- `src/modules/platform/subscriptions/`
+- `src/modules/restaurant/memberships/`
+- `src/modules/restaurant/settings/`
+- `src/modules/tables/tables/`
+- `src/modules/tables/qr_tokens/`
+- `src/modules/tables/sessions/`
+- `src/modules/orders/orders/`
+- `src/modules/orders/order_items/`
+- `src/modules/bills/bills/`
+- `src/modules/bills/payments/`
+- `src/modules/bills/refunds/`
+- `src/modules/audit/audit_logs/`
+
+### Migraciones SQL (`migrations/`)
+- `001_platform.sql` — Tablas de plataforma: `users`, `roles`, `subscription_plans`
+- `002_tenant_core.sql` — Tablas de tenant: `restaurants`, `restaurant_settings`, `restaurant_memberships`, `tables`, `table_qr_tokens`, `table_sessions`, `orders`, `order_items`, `bills`, `bill_items`, `payments`, `refunds`, `product_cost_history`, `subscriptions`, `audit_logs` + índices
+- `003_rls_policies.sql` — Roles `saas_app` / `saas_migrator`, RLS habilitado en todas las tablas de tenant, políticas de aislamiento, función `app.set_tenant_context()`
+
+### Pruebas (`tests/`)
+- `tests/global-setup.ts` — Conecta a PostgreSQL, ejecuta las 3 migraciones
+- `tests/global-teardown.ts` — Limpieza post-pruebas
+- `tests/isolation/multi-tenant-isolation.test.ts` — Pruebas de aislamiento: RLS habilitado, lectura cruzada bloqueada, escritura cruzada bloqueada, contexto transaccional, usuario sin membresía
+
+### Scripts (`scripts/`)
+- `scripts/create-migration.js` — Generador de migraciones SQL
+
+---
+
+## Archivos modificados en esta sesión
+
+- `docs/11_DECISIONES_PENDIENTES_APROBACION.md` — D1–D7 marcadas como aprobadas con sus valores; sección de decisiones pendientes actualizada
+- `docs/06_ARQUITECTURA_REVISADA.md` — Backend definido como Node.js/TypeScript (sin opciones abiertas); sección de decisiones técnicas dividida en aprobadas y pendientes
+- `docs/07_MODELO_ENTIDAD_RELACION.md` — `orders`: agregados `approved_by`, `approved_at`, `cancelled_by`, `cancelled_at`, `cancellation_reason`; `payments`: agregados `tip_amount`, `tip_percentage`, `received_by`; principios actualizados con propinas, aprobación y cancelaciones
+- `docs/08_FLUJOS_NEGOCIO.md` — Flujo de pedido incluye aprobación del mesero antes de cocina; diagrama de estados actualizado; flujo de pagos incluye paso opcional de propina; reglas de cancelación auditadas
+- `docs/09_MATRIZ_PERMISOS_Y_REGLAS_MVP.md` — Reglas 6-7 (aprobación y cancelación), regla 9 (impuestos incluidos), regla 13 (propinas), numeración corregida en secciones 3.4–3.8
+- `docs/10_BACKLOG_ACTUALIZADO.md` — HU-3.1, HU-3.3, HU-4.2, HU-5.2 actualizados con criterios de aceptación reflectiendo decisiones D1–D7
+
+---
+
+## Archivos pendientes (para completar el Sprint 1)
+
+| Tarea | Archivo(s) | Estado |
+|-------|------------|--------|
+| Ejecutar migraciones contra PostgreSQL real | `migrations/001_platform.sql`, `002_tenant_core.sql`, `003_rls_policies.sql` | Pendiente (no hay servidor PG) |
+| Ejecutar pruebas de aislamiento | `tests/isolation/multi-tenant-isolation.test.ts` | Pendiente (no hay servidor PG) |
+| Verificar `saas_app` sin BYPASSRLS | `migrations/003_rls_policies.sql` | Pendiente (no hay servidor PG) |
+| Verificar contexto transaccional con PgBouncer | `src/shared/db/connection.ts`, `docker-compose.yml` | Pendiente (no hay servidor PG) |
+| Implementar módulos restantes (tables, qr_tokens, sessions, orders, bills, payments, audit_logs) | Carpetas vacías en `src/modules/` | Pendiente (Sprint 2 en adelante) |
+
+---
+
+## Siguiente tarea concreta
+
+**Al reabrir OpenCode, lo primero es:**
+
+1. Verificar que exista un servidor PostgreSQL disponible (local o via `docker-compose up -d`).
+2. Ejecutar las 3 migraciones en orden:
+   ```bash
+   psql -h localhost -p 5432 -U saas_restaurants -d saas_restaurants -f migrations/001_platform.sql
+   psql -h localhost -p 5432 -U saas_restaurants -d saas_restaurants -f migrations/002_tenant_core.sql
+   psql -h localhost -p 5432 -U saas_restaurants -d saas_restaurants -f migrations/003_rls_policies.sql
+   ```
+3. Ejecutar las pruebas de aislamiento:
+   ```bash
+   npm run test:isolation
+   ```
+4. Verificar que todas las pruebas pasan (especialmente: RLS habilitado, lectura cruzada bloqueada, escritura cruzada bloqueada, contexto transaccional no persiste).
+5. Si las pruebas pasan, marcar el Sprint 1 como completado y pasar al Sprint 2 (QR, mesas y sesiones).
+
+---
+
+## Verificación de archivos en disco
+
+Todos los archivos listados arriba fueron creados o modificados y guardados en disco en `/home/alfonso/plan_saas_restaurantes/`. La compilación TypeScript (`npx tsc --noEmit`) pasó sin errores. Las pruebas no se pudieron ejecutar por falta de servidor PostgreSQL, no por errores de código.
+
+---
+
+## Riesgos y notas
+
+- **Crítico:** No se pueden completar las pruebas de aislamiento multi-tenant sin un servidor PostgreSQL. Este es un requisito obligatorio del Sprint 1 según la autorización formal.
+- **Entorno actual:** WSL2 Ubuntu 24.04, usuario `alfonso` sin sudo, sin Docker disponible. Se intentó instalar PostgreSQL vía apt y binarios, sin éxito por falta de privilegios.
+- **Node.js:** Instalado vía nvm (v20.20.2). Dependencias instaladas (331 paquetes).

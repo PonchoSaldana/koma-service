@@ -1,0 +1,144 @@
+# Bitácora de Cambios — SaaS de Restaurantes
+
+**Fecha:** 15 de diciembre de 2026  
+**Propósito:** Registrar todos los cambios realizados para permitir continuidad al reabrir OpenCode.
+
+---
+
+## Cambios en documentos de planeación (`docs/`)
+
+### docs/11_DECISIONES_PENDIENTES_APROBACION.md
+- **Antes:** Todas las decisiones D1–D7 estaban listadas como pendientes de aprobación.
+- **Después:** D1–D7 marcadas como **aprobadas** con sus valores definitivos; sección de decisiones importantes (D8–D13) y diferibles (D14–D18) mantenidas como pendientes; sección de siguiente paso actualizada.
+
+### docs/06_ARQUITECTURA_REVISADA.md
+- Tabla de stack: Backend definido como "Node.js (TypeScript)" (eliminada la opción Python/FastAPI).
+- Sección 8: Dividida en "Decisiones aprobadas" (D1–D7 con sus valores) y "Decisiones pendientes" (D8–D13).
+
+### docs/07_MODELO_ENTIDAD_RELACION.md
+- Entidad `orders`: agregados campos `approved_by`, `approved_at`, `cancelled_by`, `cancelled_at`, `cancellation_reason`.
+- Entidad `payments`: agregados campos `tip_amount`, `tip_percentage`, `received_by`.
+- Principios del modelo: agregadas notas sobre propinas, aprobación de pedidos y cancelaciones auditadas.
+
+### docs/08_FLUJOS_NEGOCIO.md
+- Flujo de pedido (sección 3): paso de "aprobación del mesero" antes de enviar a cocina; estado `pending → accepted`; diagrama actualizado.
+- Estados de pedido (sección 4): transición `pending → accepted` por mesero; reglas de cancelación con quién solicita, quién autoriza y motivo; sin borrar historial.
+- Flujo de pagos (sección 6): paso opcional de registro de propina (importe fijo o porcentaje) separado del consumo.
+
+### docs/09_MATRIZ_PERMISOS_Y_REGLAS_MVP.md
+- Reglas 6 y 7: aprobación de pedidos por QR y cancelaciones con autorización de mesero.
+- Regla 9: impuestos incluidos por defecto, configurables por restaurante.
+- Regla 13: propinas opcionales separadas del consumo.
+- Numeración corregida en secciones 3.4 a 3.8 (se añadieron reglas, se reindexaron).
+
+### docs/10_BACKLOG_ACTUALIZADO.md
+- HU-3.1: criterios de aceptación actualizados (pedido `pending`, aprobación del mesero, registro de `approved_by`/`approved_at`).
+- HU-3.3: criterios de aceptación actualizados (registro de quién solicita/autoriza/motivo de cancelación; sin borrar historial).
+- HU-4.2: criterios de aceptación actualizados (métodos de pago efectivo/tarjeta terminal/transferencia/otros; propina opcional; no guardar datos de tarjeta).
+- HU-5.2: criterios de aceptación actualizados (impuestos incluidos por defecto; cambios no afectan histórico).
+
+### docs/00_ESTADO_PROYECTO.md (NUEVO)
+- Estado real del proyecto, sprint actual, decisiones aprobadas/pendientes, archivos creados/modificados/pendientes, siguiente tarea concreta.
+
+### docs/12_BITACORA_CAMBIOS.md (NUEVO)
+- Este archivo.
+
+---
+
+## Archivos creados (código e infraestructura)
+
+### Raíz del proyecto
+| Archivo | Descripción |
+|---------|-------------|
+| `package.json` | Dependencias y scripts del proyecto |
+| `tsconfig.json` | Configuración TypeScript estricto |
+| `jest.config.ts` | Configuración de pruebas Jest + ts-jest |
+| `.env.example` | Variables de entorno de ejemplo |
+| `docker-compose.yml` | PostgreSQL 16 + PgBouncer (modo transacción) |
+
+### Código fuente (`src/`)
+| Archivo | Descripción |
+|---------|-------------|
+| `src/index.ts` | Punto de entrada, health check, verificación de RLS |
+| `src/shared/db/connection.ts` | Pool pg, `withTenantContext` (SET LOCAL), `withTransaction`, `assertTenantContext` |
+| `src/shared/db/index.ts` | Re-exportador del módulo de base de datos |
+| `src/shared/middleware/tenant-middleware.ts` | `runWithRestaurant`, `validateUserRestaurantAccess`, `getRestaurantIdForUser` |
+| `src/shared/errors/index.ts` | Clases de error personalizadas |
+| `src/modules/platform/users/repository.ts` | CRUD de usuarios (plataforma) |
+| `src/modules/restaurant/restaurants/repository.ts` | CRUD de restaurantes con contexto de tenant |
+
+### Carpetas de módulos creadas (vacías, para Sprint 2+)
+`src/modules/platform/roles/`, `src/modules/platform/subscriptions/`, `src/modules/restaurant/memberships/`, `src/modules/restaurant/settings/`, `src/modules/tables/tables/`, `src/modules/tables/qr_tokens/`, `src/modules/tables/sessions/`, `src/modules/orders/orders/`, `src/modules/orders/order_items/`, `src/modules/bills/bills/`, `src/modules/bills/payments/`, `src/modules/bills/refunds/`, `src/modules/audit/audit_logs/`
+
+### Migraciones SQL (`migrations/`)
+| Archivo | Descripción |
+|---------|-------------|
+| `001_platform.sql` | Tablas de plataforma: `users`, `roles`, `subscription_plans` |
+| `002_tenant_core.sql` | Tablas de tenant con `restaurant_id` + índices |
+| `003_rls_policies.sql` | Roles `saas_app`/`saas_migrator`, RLS habilitado, políticas de aislamiento, `app.set_tenant_context()` |
+
+### Pruebas (`tests/`)
+| Archivo | Descripción |
+|---------|-------------|
+| `tests/global-setup.ts` | Conecta a PostgreSQL, ejecuta las 3 migraciones |
+| `tests/global-teardown.ts` | Limpieza post-pruebas |
+| `tests/isolation/multi-tenant-isolation.test.ts` | Pruebas de aislamiento multi-tenant (RLS, lectura/escritura cruzada, contexto transaccional, usuario sin membresía) |
+
+### Scripts (`scripts/`)
+| Archivo | Descripción |
+|---------|-------------|
+| `scripts/create-migration.js` | Generador de migraciones SQL |
+
+---
+
+## Archivos modificados (documentos de planeación)
+
+| Archivo | Cambio principal |
+|---------|-----------------|
+| `docs/06_ARQUITECTURA_REVISADA.md` | Backend Node.js/TypeScript definido; decisiones divididas aprobadas/pendientes |
+| `docs/07_MODELO_ENTIDAD_RELACION.md` | Campos de aprobación, cancelación y propinas en modelo |
+| `docs/08_FLUJOS_NEGOCIO.md` | Flujos actualizados con aprobación de mesero y propinas |
+| `docs/09_MATRIZ_PERMISOS_Y_REGLAS_MVP.md` | Reglas de negocio actualizadas (D1–D7) |
+| `docs/10_BACKLOG_ACTUALIZADO.md` | Criterios de aceptación de HU actualizados |
+| `docs/11_DECISIONES_PENDIENTES_APROBACION.md` | D1–D7 marcadas como aprobadas |
+
+---
+
+## Archivos pendientes (no creados aún)
+
+| Archivo / Carpeta | Motivo |
+|-------------------|--------|
+| Implementación de módulos: tables, qr_tokens, sessions, orders, order_items, bills, bill_items, payments, refunds, audit_logs | Pendiente para Sprint 2+ |
+| Endpoints/controladores de API | Pendiente para Sprint 2+ |
+| Middleware de autenticación JWT | Pendiente para Sprint 2+ |
+| Pruebas unitarias de módulos individuales | Pendiente para Sprint 2+ |
+| `.env` (real, con valores) | No se debe crear con valores reales; solo `.env.example` |
+
+---
+
+## Estado de pruebas
+
+| Prueba | Código escrito | Ejecutada | Resultado |
+|--------|---------------|-----------|-----------|
+| Compilación TypeScript (`tsc --noEmit`) | Sí | Sí | ✅ Pasó |
+| Instalación de dependencias (`npm install`) | Sí | Sí | ✅ Pasó |
+| Migraciones contra PostgreSQL | Sí | No | ❌ No se pudo (sin servidor PG) |
+| Pruebas de aislamiento multi-tenant | Sí | No | ❌ No se pudo (sin servidor PG) |
+
+**Nota:** Las pruebas de aislamiento multi-tenant son un requisito obligatorio del Sprint 1 según la autorización formal. No se pueden marcar como completadas hasta ejecutarse contra PostgreSQL real.
+
+---
+
+## Siguiente tarea concreta (al reabrir OpenCode)
+
+1. Levantar PostgreSQL (local o `docker-compose up -d`).
+2. Ejecutar migraciones en orden: `001_platform.sql`, `002_tenant_core.sql`, `003_rls_policies.sql`.
+3. Ejecutar `npm run test:isolation`.
+4. Verificar que todas las pruebas de aislamiento pasan.
+5. Si pasan, marcar Sprint 1 como completado e iniciar Sprint 2 (QR, mesas y sesiones).
+
+---
+
+## Verificación en disco
+
+Todos los archivos listados en esta bitácora fueron creados o modificados y guardados en `/home/alfonso/plan_saas_restaurantes/`. La compilación TypeScript pasó sin errores. No se declaró ninguna tarea como terminada sin pruebas reales contra PostgreSQL.

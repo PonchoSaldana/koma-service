@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: saas-restaurants-postgres
+    environment:
+      POSTGRES_USER: saas_restaurants
+      POSTGRES_PASSWORD: change_me_in_production
+      POSTGRES_DB: saas_restaurants
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U saas_restaurants -d saas_restaurants"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - saas-network
+
+  pgbouncer:
+    image: docker.io/bitnami/pgbouncer:latest
+    container_name: saas-restaurants-pgbouncer
+    environment:
+      POSTGRESQL_HOST: postgres
+      POSTGRESQL_PORT: 5432
+      POSTGRESQL_USER: saas_restaurants
+      POSTGRESQL_PASSWORD: change_me_in_production
+      POSTGRESQL_DATABASE: saas_restaurants
+      PGBOUNCER_AUTH_TYPE: md5
+      PGBOUNCER_DEFAULT_POOL_SIZE: 20
+      PGBOUNCER_POOL_MODE: transaction
+      PGBOUNCER_IGNORE_STARTUP_PARAMETERS: extra_float_digits
+    ports:
+      - "6432:6432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - saas-network
+
+volumes:
+  postgres_data:
+
+networks:
+  saas-network:
+    driver: bridge
