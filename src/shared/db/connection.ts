@@ -85,9 +85,9 @@ export async function withTenantContext<T>(
   try {
     await client.query('BEGIN');
 
-    // Establecer contexto de tenant para esta transacción (SET LOCAL)
+    // Establecer contexto de tenant para esta transacción (local a la transacción)
     await client.query(
-      "SET LOCAL app.current_restaurant_id = $1",
+      "SELECT set_config('app.current_restaurant_id', $1, true)",
       [restaurantId]
     );
 

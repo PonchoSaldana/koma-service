@@ -1,5 +1,6 @@
 import { PoolClient } from 'pg';
-import { withTenantContext, assertTenantContext, withTransaction, runWithRestaurant } from '../../../shared/db/connection';
+import { withTenantContext, assertTenantContext, withTransaction } from '../../../shared/db/connection';
+import { runWithRestaurant } from '../../../shared/middleware/tenant-middleware';
 import { NotFoundError, ValidationError, ConflictError } from '../../../shared/errors';
 
 export interface Table {

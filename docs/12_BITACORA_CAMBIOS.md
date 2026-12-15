@@ -121,11 +121,25 @@
 | Prueba | Código escrito | Ejecutada | Resultado |
 |--------|---------------|-----------|-----------|
 | Compilación TypeScript (`tsc --noEmit`) | Sí | Sí | ✅ Pasó |
-| Instalación de dependencias (`npm install`) | Sí | Sí | ✅ Pasó |
-| Migraciones contra PostgreSQL | Sí | No | ❌ No se pudo (sin servidor PG) |
-| Pruebas de aislamiento multi-tenant | Sí | No | ❌ No se pudo (sin servidor PG) |
+| Instalación de dependencias (`npm install`) | Sí | Sí | ✅ Pasó (402 paquetes, Windows) |
+| Migraciones contra PostgreSQL 18.1 | Sí | Sí | ✅ Pasó (`001`, `002`, `003` sin errores) |
+| Pruebas de aislamiento multi-tenant | Sí | Sí | ✅ Pasó (17/17 en 1.23 s) |
 
-**Nota:** Las pruebas de aislamiento multi-tenant son un requisito obligatorio del Sprint 1 según la autorización formal. No se pueden marcar como completadas hasta ejecutarse contra PostgreSQL real.
+## Cierre del Sprint 1 (correcciones aplicadas — 15 de diciembre de 2026)
+
+1. `src/modules/tables/tables/repository.ts`: corregido import de `runWithRestaurant` hacia `../../../shared/middleware/tenant-middleware`.
+2. `src/shared/db/connection.ts`: reemplazado `SET LOCAL app.current_restaurant_id = $1` por `SELECT set_config('app.current_restaurant_id', $1, true)` (compatible con parámetros posicionales en PostgreSQL).
+3. `migrations/003_rls_policies.sql`:
+   - Creado esquema `app` y permiso `USAGE` para `saas_app`.
+   - `saas_app` declarado explícitamente con `NOBYPASSRLS`.
+   - `app.set_tenant_context()` actualizado para usar `PERFORM set_config(..., true)`.
+   - Activado `FORCE ROW LEVEL SECURITY` en las 15 tablas multi-tenant (decisión D10 aprobada).
+   - Políticas RLS corregidas con `NULLIF(current_setting('app.current_restaurant_id', true), '')::UUID` para evitar error de cast cuando una conexión reutilizada regresa cadena vacía `''`.
+4. `tests/global-setup.ts`: migraciones ejecutables vía `pg` + `fs.readFileSync` (sin depender de `psql` en `PATH`).
+5. `tests/isolation/multi-tenant-isolation.test.ts`: corregido error de sintaxis, orden de inserción de `roles`, creación de `table_sessions` antes de `orders`, separación de `adminPool` (seed/cleanup) y `appPool` (`saas_app`, pruebas RLS reales), y verificación explícita de `rolbypassrls = false` y `relforcerowsecurity = true`.
+6. `.gitignore` creado y repositorio sincronizado con `https://github.com/PonchoSaldana/saas-restaurantes` (`main`).
+
+**Siguiente paso:** Iniciar Sprint 2 (QR, mesas y sesiones: HU-2.1, HU-2.2, HU-2.3) y agregar migración para `session_participants` y `order_item_participant_split` (D12/D13).
 
 ---
 

@@ -19,7 +19,7 @@ $$;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'saas_app') THEN
-        CREATE ROLE saas_app LOGIN PASSWORD 'change_me_in_production';
+        CREATE ROLE saas_app LOGIN PASSWORD 'change_me_in_production' NOBYPASSRLS;
     END IF;
 END
 $$;
@@ -72,15 +72,19 @@ GRANT SELECT ON users, roles, subscription_plans TO saas_app;
 -- 3. Función de ayuda para establecer el contexto de tenant
 -- ==========================================================--
 
+-- Esquema auxiliar para funciones de contexto de aplicación
+CREATE SCHEMA IF NOT EXISTS app;
+GRANT USAGE ON SCHEMA app TO saas_app;
+
 -- Función para establecer el restaurant_id en el contexto de la transacción actual.
--- Usa SET LOCAL para que el contexto dure solo la transacción y sea seguro con PgBouncer.
+-- Usa set_config(..., true) para que el contexto dure solo la transacción y sea seguro con PgBouncer.
 CREATE OR REPLACE FUNCTION app.set_tenant_context(p_restaurant_id UUID)
 RETURNS VOID AS $$
 BEGIN
     IF p_restaurant_id IS NULL THEN
         RAISE EXCEPTION 'restaurant_id no puede ser NULL al establecer contexto de tenant';
     END IF;
-    EXECUTE format('SET LOCAL app.current_restaurant_id = %L', p_restaurant_id::text);
+    PERFORM set_config('app.current_restaurant_id', p_restaurant_id::text, true);
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
@@ -107,8 +111,22 @@ ALTER TABLE product_cost_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
 
--- FORCE RLS se evalúa para tablas críticas (decision pendiente D10).
--- Por ahora, no se usa FORCE RLS para permitir operaciones de migración/soporte auditado.
+-- FORCE RLS activado en todas las tablas multi-tenant (decisión D10 aprobada).
+ALTER TABLE restaurants FORCE ROW LEVEL SECURITY;
+ALTER TABLE restaurant_settings FORCE ROW LEVEL SECURITY;
+ALTER TABLE restaurant_memberships FORCE ROW LEVEL SECURITY;
+ALTER TABLE tables FORCE ROW LEVEL SECURITY;
+ALTER TABLE table_qr_tokens FORCE ROW LEVEL SECURITY;
+ALTER TABLE table_sessions FORCE ROW LEVEL SECURITY;
+ALTER TABLE orders FORCE ROW LEVEL SECURITY;
+ALTER TABLE order_items FORCE ROW LEVEL SECURITY;
+ALTER TABLE bills FORCE ROW LEVEL SECURITY;
+ALTER TABLE bill_items FORCE ROW LEVEL SECURITY;
+ALTER TABLE payments FORCE ROW LEVEL SECURITY;
+ALTER TABLE refunds FORCE ROW LEVEL SECURITY;
+ALTER TABLE product_cost_history FORCE ROW LEVEL SECURITY;
+ALTER TABLE subscriptions FORCE ROW LEVEL SECURITY;
+ALTER TABLE audit_logs FORCE ROW LEVEL SECURITY;
 
 -- ============================================================
 -- 5. Políticas RLS por tabla
@@ -117,31 +135,31 @@ ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
 -- Política genérica: solo filas del restaurante en el contexto actual
 CREATE POLICY tenant_isolation_restaurants ON restaurants
     FOR ALL TO saas_app
-    USING (id = current_setting('app.current_restaurant_id', true)::UUID);
+    USING (id = NULLIF(current_setting('app.current_restaurant_id', true), '')::UUID);
 
 CREATE POLICY tenant_isolation_restaurant_settings ON restaurant_settings
     FOR ALL TO saas_app
-    USING (restaurant_id = current_setting('app.current_restaurant_id', true)::UUID);
+    USING (restaurant_id = NULLIF(current_setting('app.current_restaurant_id', true), '')::UUID);
 
 CREATE POLICY tenant_isolation_restaurant_memberships ON restaurant_memberships
     FOR ALL TO saas_app
-    USING (restaurant_id = current_setting('app.current_restaurant_id', true)::UUID);
+    USING (restaurant_id = NULLIF(current_setting('app.current_restaurant_id', true), '')::UUID);
 
 CREATE POLICY tenant_isolation_tables ON tables
     FOR ALL TO saas_app
-    USING (restaurant_id = current_setting('app.current_restaurant_id', true)::UUID);
+    USING (restaurant_id = NULLIF(current_setting('app.current_restaurant_id', true), '')::UUID);
 
 CREATE POLICY tenant_isolation_table_qr_tokens ON table_qr_tokens
     FOR ALL TO saas_app
-    USING (restaurant_id = current_setting('app.current_restaurant_id', true)::UUID);
+    USING (restaurant_id = NULLIF(current_setting('app.current_restaurant_id', true), '')::UUID);
 
 CREATE POLICY tenant_isolation_table_sessions ON table_sessions
     FOR ALL TO saas_app
-    USING (restaurant_id = current_setting('app.current_restaurant_id', true)::UUID);
+    USING (restaurant_id = NULLIF(current_setting('app.current_restaurant_id', true), '')::UUID);
 
 CREATE POLICY tenant_isolation_orders ON orders
     FOR ALL TO saas_app
-    USING (restaurant_id = current_setting('app.current_restaurant_id', true)::UUID);
+    USING (restaurant_id = NULLIF(current_setting('app.current_restaurant_id', true), '')::UUID);
 
 CREATE POLICY tenant_isolation_order_items ON order_items
     FOR ALL TO saas_app
@@ -149,13 +167,13 @@ CREATE POLICY tenant_isolation_order_items ON order_items
         EXISTS (
             SELECT 1 FROM orders o
             WHERE o.id = order_items.order_id
-              AND o.restaurant_id = current_setting('app.current_restaurant_id', true)::UUID
+              AND o.restaurant_id = NULLIF(current_setting('app.current_restaurant_id', true), '')::UUID
         )
     );
 
 CREATE POLICY tenant_isolation_bills ON bills
     FOR ALL TO saas_app
-    USING (restaurant_id = current_setting('app.current_restaurant_id', true)::UUID);
+    USING (restaurant_id = NULLIF(current_setting('app.current_restaurant_id', true), '')::UUID);
 
 CREATE POLICY tenant_isolation_bill_items ON bill_items
     FOR ALL TO saas_app
@@ -163,13 +181,13 @@ CREATE POLICY tenant_isolation_bill_items ON bill_items
         EXISTS (
             SELECT 1 FROM bills b
             WHERE b.id = bill_items.bill_id
-              AND b.restaurant_id = current_setting('app.current_restaurant_id', true)::UUID
+              AND b.restaurant_id = NULLIF(current_setting('app.current_restaurant_id', true), '')::UUID
         )
     );
 
 CREATE POLICY tenant_isolation_payments ON payments
     FOR ALL TO saas_app
-    USING (restaurant_id = current_setting('app.current_restaurant_id', true)::UUID);
+    USING (restaurant_id = NULLIF(current_setting('app.current_restaurant_id', true), '')::UUID);
 
 CREATE POLICY tenant_isolation_refunds ON refunds
     FOR ALL TO saas_app
@@ -177,24 +195,24 @@ CREATE POLICY tenant_isolation_refunds ON refunds
         EXISTS (
             SELECT 1 FROM payments p
             WHERE p.id = refunds.payment_id
-              AND p.restaurant_id = current_setting('app.current_restaurant_id', true)::UUID
+              AND p.restaurant_id = NULLIF(current_setting('app.current_restaurant_id', true), '')::UUID
         )
     );
 
 CREATE POLICY tenant_isolation_product_cost_history ON product_cost_history
     FOR ALL TO saas_app
-    USING (restaurant_id = current_setting('app.current_restaurant_id', true)::UUID);
+    USING (restaurant_id = NULLIF(current_setting('app.current_restaurant_id', true), '')::UUID);
 
 CREATE POLICY tenant_isolation_subscriptions ON subscriptions
     FOR ALL TO saas_app
-    USING (restaurant_id = current_setting('app.current_restaurant_id', true)::UUID);
+    USING (restaurant_id = NULLIF(current_setting('app.current_restaurant_id', true), '')::UUID);
 
 -- audit_logs permite restaurant_id NULL (eventos de plataforma sin restaurante específico)
 CREATE POLICY tenant_isolation_audit_logs ON audit_logs
     FOR ALL TO saas_app
     USING (
         restaurant_id IS NULL
-        OR restaurant_id = current_setting('app.current_restaurant_id', true)::UUID
+        OR restaurant_id = NULLIF(current_setting('app.current_restaurant_id', true), '')::UUID
     );
 
 -- ============================================================

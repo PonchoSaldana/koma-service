@@ -1,14 +1,19 @@
 # Estado del Proyecto — SaaS de Restaurantes
 
 **Fecha:** 15 de diciembre de 2026  
-**Sprint actual:** Sprint 1 — Fundación y arquitectura multi-tenant (EN PROGRESO, no completado)  
-**Versión:** 1.0.0 (planeación y código base)  
+**Sprint actual:** Sprint 1 — Fundación y arquitectura multi-tenant (**COMPLETADO**)  
+**Versión:** 1.1.0 (Sprint 1 verificado contra PostgreSQL 18.1)
 
 ---
 
 ## Resumen ejecutivo
 
-Se completó la segunda iteración de arquitectura y se autorizó formalmente el inicio del Sprint 1 mediante el documento `AUTORIZACIÓN FORMAL — INICIO DEL SPRINT 1` (decisiones D1–D7 aprobadas). Se implementó la base del proyecto Node.js + TypeScript, las migraciones SQL con RLS, la capa de acceso a datos con contexto de tenant por transacción, y las pruebas automatizadas de aislamiento multi-tenant. **Sin embargo, las pruebas no pudieron ejecutarse** porque no hay un servidor PostgreSQL disponible en este entorno (sin privilegios de root ni Docker). El Sprint 1 no puede declararse terminado hasta que las pruebas de aislamiento pasen.
+Se completó y verificó el **Sprint 1** contra PostgreSQL 18.1 real en Windows:
+- Dependencias reinstaladas limpiamente (`npm install`, 402 paquetes).
+- Compilación TypeScript (`npx tsc --noEmit`) **sin errores**.
+- 3 migraciones SQL ejecutadas sin errores sobre `saas_restaurants` (`001_platform.sql`, `002_tenant_core.sql`, `003_rls_policies.sql`) incluyendo `FORCE ROW LEVEL SECURITY` en todas las tablas multi-tenant (D10) y esquema `app`.
+- Pruebas de aislamiento multi-tenant (`npm run test:isolation`) **17/17 aprobadas** en 1.23 s usando el rol real `saas_app` (sin `SUPERUSER` ni `BYPASSRLS`).
+- Repositorio sincronizado en GitHub privado: `https://github.com/PonchoSaldana/saas-restaurantes` (rama `main`).
 
 ---
 
@@ -47,20 +52,21 @@ Se completó la segunda iteración de arquitectura y se autorizó formalmente el
 ## Sprint actual — Sprint 1: Fundación y multi-tenant
 
 **Prioridades autorizadas:**
-1. Configuración del proyecto Node.js + TypeScript ✅ (hecho)
-2. Estructura modular del backend ✅ (hecho)
-3. Configuración de PostgreSQL y migraciones ✅ (archivos creados, no ejecutados por falta de servidor)
-4. Roles de base de datos y estrategia multi-tenant ✅ (archivos creados, no ejecutados por falta de servidor)
-5. Implementación de RLS y contexto transaccional mediante SET LOCAL ✅ (código implementado, no probado contra BD real)
-6. Preparación de PgBouncer ✅ (docker-compose creado, no probado)
-7. Pruebas automatizadas de aislamiento entre restaurantes ✅ (código escrito, no ejecutado por falta de PostgreSQL)
+1. Configuración del proyecto Node.js + TypeScript ✅ (verificado con `npx tsc --noEmit`)
+2. Estructura modular del backend ✅
+3. Configuración de PostgreSQL y migraciones ✅ (ejecutadas en PostgreSQL 18.1 sin errores)
+4. Roles de base de datos y estrategia multi-tenant ✅ (`saas_app` con `NOBYPASSRLS`, `saas_migrator` propietario)
+5. Implementación de RLS, `FORCE RLS` y contexto transaccional mediante `set_config(..., true)` ✅ (probado contra PostgreSQL 18.1)
+6. Preparación de PgBouncer ⚠️ (`docker-compose.yml` listo; Docker no instalado en Windows local)
+7. Pruebas automatizadas de aislamiento entre restaurantes ✅ (**17/17 aprobadas**)
 
 **Condiciones obligatorias del Sprint 1:**
-- [ ] Pruebas de aislamiento multi-tenant satisfechas → **NO VERIFICADAS** (no se pudo ejecutar PostgreSQL)
-- [ ] Rol de aplicación sin BYPASSRLS → Implementado en migración 003, no probado contra BD real
-- [ ] Contexto de restaurante no filtra entre transacciones → Implementado con `SET LOCAL`, no probado contra BD real
-- [ ] No implementar funcionalidades de otros sprints → Respetado
-- [ ] No modificar decisiones arquitectónicas aprobadas sin autorización → Respetado
+- [x] Pruebas de aislamiento multi-tenant satisfechas → **17/17 aprobadas** (`npm run test:isolation`)
+- [x] Rol de aplicación sin BYPASSRLS → **Verificado** (`rolsuper = false`, `rolbypassrls = false`)
+- [x] Contexto de restaurante no filtra entre transacciones → **Verificado** con `set_config(..., true)` y `app.set_tenant_context()`
+- [x] `FORCE ROW LEVEL SECURITY` en tablas multi-tenant (D10) → **Verificado** (`relforcerowsecurity = true`)
+- [x] No implementar funcionalidades de otros sprints → Respetado
+- [x] No modificar decisiones arquitectónicas aprobadas sin autorización → Respetado
 
 ---
 
