@@ -1,19 +1,19 @@
 # Estado del Proyecto — SaaS de Restaurantes
 
 **Fecha:** 15 de diciembre de 2026  
-**Sprint actual:** Sprint 2 — QR, mesas y sesiones (**NÚCLEO BACKEND COMPLETADO**)  
-**Versión:** 1.2.0 (Sprints 1 y 2 verificados contra PostgreSQL 18.1)
+**Sprint actual:** Sprint 3 — Catálogo de menú y autenticación de personal (**COMPLETADO**)  
+**Versión:** 1.3.0 (Sprints 1–3 verificados contra PostgreSQL 18.1)
 
 ---
 
 ## Resumen ejecutivo
 
-Se completaron y verificaron los **Sprints 1 y 2 (backend)** contra PostgreSQL 18.1 real en Windows:
-- Dependencias reinstaladas limpiamente (`npm install`, 402 paquetes).
+Se completaron y verificaron los **Sprints 1, 2 y 3 (backend)** contra PostgreSQL 18.1 real en Windows:
+- `docker-compose.yml` validado con Docker Desktop `29.10.2` (puertos configurables `5433`/`6433` para no chocar con servicios locales `5432`/`6432`).
 - Compilación TypeScript (`npx tsc --noEmit`) **sin errores**.
-- 4 migraciones SQL ejecutadas sin errores sobre `saas_restaurants` (`001_platform.sql`, `002_tenant_core.sql`, `003_rls_policies.sql`, `004_session_participants_and_splits.sql`) incluyendo `FORCE ROW LEVEL SECURITY` en todas las tablas multi-tenant (D10), esquema `app`, índice único `uq_table_sessions_one_open_per_table` y función `app.resolve_qr_token()`.
-- Suite completa de pruebas (`npm test`): **2/2 suites, 25/25 pruebas aprobadas** usando el rol real `saas_app` (sin `SUPERUSER` ni `BYPASSRLS`).
-- Endpoints base Express (`src/app.ts`, `src/modules/tables/routes.ts`): `/health`, `POST /api/public/qr/:token/scan` y `GET /api/client/session`.
+- 5 migraciones SQL ejecutadas sin errores sobre `saas_restaurants` (`001`–`005`) con `FORCE ROW LEVEL SECURITY` en todas las tablas multi-tenant (D10), esquema `app`, `uq_table_sessions_one_open_per_table`, `app.resolve_qr_token()`, `menu_categories`, `products` y `app.get_user_memberships()`.
+- Suite completa de pruebas (`npm test`): **3/3 suites, 30/30 pruebas aprobadas** usando el rol real `saas_app` (sin `SUPERUSER` ni `BYPASSRLS`).
+- Endpoints Express activos: `/health`, `POST /api/auth/login`, `POST /api/public/qr/:token/scan`, `GET /api/client/session`, `GET /api/client/menu`, `/api/admin/categories`, `/api/admin/products` y `PATCH /api/admin/products/:id/availability`.
 - Repositorio sincronizado en GitHub privado: `https://github.com/PonchoSaldana/saas-restaurantes` (rama `main`).
 
 ---

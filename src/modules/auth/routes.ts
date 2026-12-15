@@ -1,0 +1,87 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import bcrypt from 'bcryptjs';
+import { z } from 'zod';
+import { query } from '../../shared/db/connection';
+import { generateStaffToken, StaffRole } from '../../shared/auth/staff-jwt';
+import { ForbiddenError, UnauthorizedError, ValidationError } from '../../shared/errors';
+
+const loginSchema = z.object({
+  email: z.string().trim().email(),
+  password: z.string().min(1),
+});
+
+export const authRouter = Router();
+
+/**
+ * POST /api/auth/login
+ * Autentica a un usuario de restaurante con email + password (bcrypt).
+ * El restaurant_id y rol se resuelven exclusivamente desde la BD mediante
+ * app.get_user_memberships(), nunca desde el navegador (AGENTS.md regla 5).
+ */
+authRouter.post('/api/auth/login', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw new ValidationError('Credenciales inválidas');
+    }
+
+    const email = parsed.data.email.toLowerCase();
+    const password = parsed.data.password;
+
+    const userRes = await query(
+      `SELECT id, email, password_hash, full_name, deleted_at
+       FROM users
+       WHERE LOWER(email) = $1
+       LIMIT 1`,
+      [email]
+    );
+
+    if (userRes.rows.length === 0 || userRes.rows[0].deleted_at) {
+      throw new UnauthorizedError('Email o contraseña incorrectos');
+    }
+
+    const user = userRes.rows[0];
+    const valid = await bcrypt.compare(password, user.password_hash);
+    if (!valid) {
+      throw new UnauthorizedError('Email o contraseña incorrectos');
+    }
+
+    const membershipsRes = await query(
+      `SELECT restaurant_id, restaurant_name, restaurant_status, role_name
+       FROM app.get_user_memberships($1)`,
+      [user.id]
+    );
+
+    if (membershipsRes.rows.length === 0) {
+      throw new ForbiddenError('El usuario no tiene una membresía activa en ningún restaurante');
+    }
+
+    const primary = membershipsRes.rows[0];
+    const staffToken = generateStaffToken({
+      user_id: user.id,
+      restaurant_id: primary.restaurant_id,
+      role: primary.role_name as StaffRole,
+      email: user.email,
+    });
+
+    res.status(200).json({
+      access_token: staffToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        full_name: user.full_name,
+      },
+      restaurant: {
+        id: primary.restaurant_id,
+        name: primary.restaurant_name,
+        status: primary.restaurant_status,
+        role: primary.role_name,
+      },
+      memberships: membershipsRes.rows,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+export default authRouter;

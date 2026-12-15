@@ -1,0 +1,227 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
+import { runWithRestaurant } from '../../shared/middleware/tenant-middleware';
+import { requireClientAuth, requireStaffAuth } from '../../shared/middleware/auth-middleware';
+import { UnauthorizedError, ValidationError } from '../../shared/errors';
+import { isParticipantActive } from '../tables/participants/repository';
+import {
+  createCategory,
+  createProduct,
+  listCategories,
+  listProducts,
+  setProductAvailability,
+  updateCategory,
+  updateProduct,
+} from './repository';
+
+const categoryCreateSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  sort_order: z.number().int().min(0).optional(),
+  is_active: z.boolean().optional(),
+});
+
+const categoryUpdateSchema = categoryCreateSchema.partial();
+
+const productCreateSchema = z.object({
+  category_id: z.string().uuid().nullable().optional(),
+  name: z.string().trim().min(1).max(180),
+  description: z.string().max(1000).nullable().optional(),
+  price: z.number().nonnegative(),
+  tax_rate: z.number().min(0).max(1).optional(),
+  is_available: z.boolean().optional(),
+  image_url: z.string().url().nullable().optional(),
+  sort_order: z.number().int().min(0).optional(),
+});
+
+const productUpdateSchema = productCreateSchema.partial();
+
+const availabilitySchema = z.object({
+  is_available: z.boolean(),
+});
+
+export const catalogRouter = Router();
+
+/**
+ * GET /api/client/menu
+ * Menú público acotado a la sesión activa del cliente (HU-2.3).
+ * Solo devuelve categorías activas y productos disponibles del restaurante.
+ */
+catalogRouter.get(
+  '/api/client/menu',
+  requireClientAuth,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const ctx = req.clientContext!;
+      const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+      const categoryId = typeof req.query.category_id === 'string' ? req.query.category_id : undefined;
+
+      const data = await runWithRestaurant(ctx.restaurant_id, async (client) => {
+        const active = await isParticipantActive(client, ctx.session_id, ctx.device_fingerprint);
+        if (!active) {
+          throw new UnauthorizedError('La sesión ha sido cerrada o el acceso fue revocado');
+        }
+
+        const [categories, products] = await Promise.all([
+          listCategories(client, true),
+          listProducts(client, { onlyAvailable: true, search, categoryId }),
+        ]);
+
+        return { categories, products };
+      });
+
+      res.status(200).json(data);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// ============================================================
+// Administración de categorías (owner / admin)
+// ============================================================
+
+catalogRouter.get(
+  '/api/admin/categories',
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin', 'waiter', 'kitchen']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const staff = req.staffContext!;
+      const categories = await runWithRestaurant(staff.restaurant_id, (client) =>
+        listCategories(client, false)
+      );
+      res.status(200).json({ categories });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+catalogRouter.post(
+  '/api/admin/categories',
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = categoryCreateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ValidationError('Datos de categoría inválidos');
+      }
+
+      const staff = req.staffContext!;
+      const category = await runWithRestaurant(staff.restaurant_id, (client) =>
+        createCategory(client, parsed.data)
+      );
+      res.status(201).json({ category });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+catalogRouter.patch(
+  '/api/admin/categories/:id',
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = categoryUpdateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ValidationError('Datos de actualización de categoría inválidos');
+      }
+
+      const staff = req.staffContext!;
+      const category = await runWithRestaurant(staff.restaurant_id, (client) =>
+        updateCategory(client, String(req.params.id), parsed.data)
+      );
+      res.status(200).json({ category });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// ============================================================
+// Administración de productos (owner / admin + disponibilidad cocina/mesero)
+// ============================================================
+
+catalogRouter.get(
+  '/api/admin/products',
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin', 'waiter', 'kitchen']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const staff = req.staffContext!;
+      const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+      const categoryId = typeof req.query.category_id === 'string' ? req.query.category_id : undefined;
+
+      const products = await runWithRestaurant(staff.restaurant_id, (client) =>
+        listProducts(client, { onlyAvailable: false, search, categoryId })
+      );
+      res.status(200).json({ products });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+catalogRouter.post(
+  '/api/admin/products',
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = productCreateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ValidationError('Datos de producto inválidos');
+      }
+
+      const staff = req.staffContext!;
+      const product = await runWithRestaurant(staff.restaurant_id, (client) =>
+        createProduct(client, parsed.data)
+      );
+      res.status(201).json({ product });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+catalogRouter.patch(
+  '/api/admin/products/:id',
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = productUpdateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ValidationError('Datos de actualización de producto inválidos');
+      }
+
+      const staff = req.staffContext!;
+      const product = await runWithRestaurant(staff.restaurant_id, (client) =>
+        updateProduct(client, String(req.params.id), parsed.data)
+      );
+      res.status(200).json({ product });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+catalogRouter.patch(
+  '/api/admin/products/:id/availability',
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin', 'waiter', 'kitchen']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = availabilitySchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ValidationError('Valor de disponibilidad inválido');
+      }
+
+      const staff = req.staffContext!;
+      const product = await runWithRestaurant(staff.restaurant_id, (client) =>
+        setProductAvailability(client, String(req.params.id), parsed.data.is_available)
+      );
+      res.status(200).json({ product });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+export default catalogRouter;

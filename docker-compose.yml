@@ -9,7 +9,7 @@ services:
       POSTGRES_PASSWORD: change_me_in_production
       POSTGRES_DB: saas_restaurants
     ports:
-      - "5432:5432"
+      - "${DOCKER_PG_PORT:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./migrations:/docker-entrypoint-initdb.d:ro
@@ -35,7 +35,7 @@ services:
       PGBOUNCER_POOL_MODE: transaction
       PGBOUNCER_IGNORE_STARTUP_PARAMETERS: extra_float_digits
     ports:
-      - "6432:6432"
+      - "${DOCKER_PGBOUNCER_PORT:-6433}:6432"
     depends_on:
       postgres:
         condition: service_healthy

@@ -3,6 +3,8 @@ import helmet from 'helmet';
 import cors from 'cors';
 import { AppError } from './shared/errors';
 import { tablesRouter } from './modules/tables/routes';
+import { authRouter } from './modules/auth/routes';
+import { catalogRouter } from './modules/catalog/routes';
 
 export function createApp() {
   const app = express();
@@ -20,7 +22,9 @@ export function createApp() {
     res.status(200).json({ status: 'ok' });
   });
 
+  app.use(authRouter);
   app.use(tablesRouter);
+  app.use(catalogRouter);
 
   // Manejo centralizado de errores
   app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {

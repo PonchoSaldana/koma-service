@@ -139,7 +139,20 @@
 5. `tests/isolation/multi-tenant-isolation.test.ts`: corregido error de sintaxis, orden de inserción de `roles`, creación de `table_sessions` antes de `orders`, separación de `adminPool` (seed/cleanup) y `appPool` (`saas_app`, pruebas RLS reales), y verificación explícita de `rolbypassrls = false` y `relforcerowsecurity = true`.
 6. `.gitignore` creado y repositorio sincronizado con `https://github.com/PonchoSaldana/saas-restaurantes` (`main`).
 
-**Siguiente paso:** Cuando Docker Desktop esté instalado, validar `docker-compose.yml` con PgBouncer; continuar con catálogo/menú (HU-2.3, HU-5.1) y autenticación de personal para exponer endpoints administrativos de mesas/QR, luego Sprint 4 (pedidos, cocina y SSE).
+**Siguiente paso:** Sprint 4 — Pedidos, cocina (aprobación de mesero D7, cancelación auditada D6, snapshots de precio/impuesto D3) y canal SSE en tiempo real (D8).
+
+## Sprint 3 — Catálogo de menú, autenticación de personal y Docker Compose (15 de diciembre de 2026)
+
+1. `docker-compose.yml`: puertos parametrizados (`${DOCKER_PG_PORT:-5433}:5432`, `${DOCKER_PGBOUNCER_PORT:-6433}:6432`) para evitar conflictos con PostgreSQL 18.1 / PgBouncer locales en Windows; validado con `docker compose config`.
+2. `migrations/005_menu_catalog.sql`:
+   - Roles base (`platform_admin`, `restaurant_owner`, `restaurant_admin`, `waiter`, `kitchen`).
+   - Tablas `menu_categories` y `products` con `FORCE ROW LEVEL SECURITY` y políticas RLS `NULLIF(..., '')::UUID`.
+   - Función `app.get_user_memberships(UUID)` (`SECURITY DEFINER`) para resolver membresías activas en login sin otorgar lectura global a `saas_app`.
+3. `src/shared/auth/staff-jwt.ts` y `src/shared/middleware/auth-middleware.ts`: JWT de personal, `requireStaffAuth(allowedRoles)` y `requireClientAuth`.
+4. `src/modules/auth/routes.ts`: `POST /api/auth/login` con bcrypt y resolución de tenant desde BD (AGENTS.md regla 5).
+5. `src/modules/catalog/repository.ts`, `index.ts` y `routes.ts`: CRUD de categorías/productos, búsqueda, disponibilidad y menú del cliente (`GET /api/client/menu`).
+6. `tests/catalog/catalog-and-auth.test.ts` (NUEVO): 5 pruebas de integración cubriendo `FORCE RLS`, membresías/JWT, aislamiento cruzado entre restaurantes y filtro de disponibilidad.
+7. Resultado `npm test`: **3/3 suites, 30/30 pruebas aprobadas** en PostgreSQL 18.1. `npx tsc --noEmit`: **0 errores**.
 
 ## Sprint 2 — QR, mesas y sesiones (15 de diciembre de 2026)
 
