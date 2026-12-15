@@ -1,18 +1,19 @@
 # Estado del Proyecto — SaaS de Restaurantes
 
 **Fecha:** 15 de diciembre de 2026  
-**Sprint actual:** Sprint 1 — Fundación y arquitectura multi-tenant (**COMPLETADO**)  
-**Versión:** 1.1.0 (Sprint 1 verificado contra PostgreSQL 18.1)
+**Sprint actual:** Sprint 2 — QR, mesas y sesiones (**NÚCLEO BACKEND COMPLETADO**)  
+**Versión:** 1.2.0 (Sprints 1 y 2 verificados contra PostgreSQL 18.1)
 
 ---
 
 ## Resumen ejecutivo
 
-Se completó y verificó el **Sprint 1** contra PostgreSQL 18.1 real en Windows:
+Se completaron y verificaron los **Sprints 1 y 2 (backend)** contra PostgreSQL 18.1 real en Windows:
 - Dependencias reinstaladas limpiamente (`npm install`, 402 paquetes).
 - Compilación TypeScript (`npx tsc --noEmit`) **sin errores**.
-- 3 migraciones SQL ejecutadas sin errores sobre `saas_restaurants` (`001_platform.sql`, `002_tenant_core.sql`, `003_rls_policies.sql`) incluyendo `FORCE ROW LEVEL SECURITY` en todas las tablas multi-tenant (D10) y esquema `app`.
-- Pruebas de aislamiento multi-tenant (`npm run test:isolation`) **17/17 aprobadas** en 1.23 s usando el rol real `saas_app` (sin `SUPERUSER` ni `BYPASSRLS`).
+- 4 migraciones SQL ejecutadas sin errores sobre `saas_restaurants` (`001_platform.sql`, `002_tenant_core.sql`, `003_rls_policies.sql`, `004_session_participants_and_splits.sql`) incluyendo `FORCE ROW LEVEL SECURITY` en todas las tablas multi-tenant (D10), esquema `app`, índice único `uq_table_sessions_one_open_per_table` y función `app.resolve_qr_token()`.
+- Suite completa de pruebas (`npm test`): **2/2 suites, 25/25 pruebas aprobadas** usando el rol real `saas_app` (sin `SUPERUSER` ni `BYPASSRLS`).
+- Endpoints base Express (`src/app.ts`, `src/modules/tables/routes.ts`): `/health`, `POST /api/public/qr/:token/scan` y `GET /api/client/session`.
 - Repositorio sincronizado en GitHub privado: `https://github.com/PonchoSaldana/saas-restaurantes` (rama `main`).
 
 ---

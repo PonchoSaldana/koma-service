@@ -1,7 +1,7 @@
 import { PoolClient } from 'pg';
-import { withTenantContext, assertTenantContext, withTransaction } from '../../../shared/db/connection';
+import { assertTenantContext, query } from '../../../shared/db/connection';
 import { generateQrToken } from '../../../shared/auth/jwt';
-import { NotFoundError, ValidationError, ConflictError } from '../../../shared/errors';
+import { NotFoundError, ConflictError } from '../../../shared/errors';
 
 export interface QrToken {
   id: string;
@@ -19,6 +19,17 @@ export interface QrToken {
   updated_at: Date;
 }
 
+export interface ResolvedQrToken {
+  qr_token_id: string;
+  restaurant_id: string;
+  table_id: string;
+  active: boolean;
+  expires_at: Date | null;
+  restaurant_status: string;
+  table_status: string;
+  table_name: string;
+}
+
 export interface CreateQrTokenInput {
   table_id: string;
   expires_at?: Date;
@@ -28,39 +39,77 @@ export interface RevokeQrTokenInput {
   revoked_by: string;
 }
 
-export async function createQrToken(input: CreateQrTokenInput): Promise<QrToken> {
-  return withTransaction(async (client: PoolClient) => {
-    const ctx = await assertTenantContext(client);
-    if (!ctx) {
-      throw new Error('Contexto de tenant no establecido');
-    }
+/**
+ * Resuelve un token QR opaco usando la función SECURITY DEFINER app.resolve_qr_token().
+ * Permite identificar el restaurante y la mesa sin otorgar lectura cruzada a saas_app.
+ */
+export async function resolveQrTokenPublic(token: string): Promise<ResolvedQrToken> {
+  const result = await query(
+    `SELECT qr_token_id, restaurant_id, table_id, active, expires_at,
+            restaurant_status, table_status, table_name
+     FROM app.resolve_qr_token($1)`,
+    [token]
+  );
 
-    const tableResult = await client.query(
-      'SELECT id FROM tables WHERE id = $1 AND restaurant_id = $2',
-      [input.table_id, ctx]
-    );
-    if (tableResult.rows.length === 0) {
-      throw new NotFoundError('Mesa no encontrada');
-    }
+  if (result.rows.length === 0) {
+    throw new NotFoundError('Código QR no válido');
+  }
 
-    await client.query(
-      `UPDATE table_qr_tokens
-       SET active = FALSE, updated_at = NOW()
-       WHERE table_id = $1 AND active = TRUE`,
-      [input.table_id]
-    );
+  const resolved: ResolvedQrToken = result.rows[0];
 
-    const token = generateQrToken();
+  if (!resolved.active) {
+    throw new ConflictError('El código QR ha sido desactivado');
+  }
 
-    const result = await client.query(
-      `INSERT INTO table_qr_tokens (restaurant_id, table_id, token, active, expires_at)
-       VALUES ($1, $2, $3, TRUE, $4)
-       RETURNING id, restaurant_id, table_id, token, active, expires_at, revoked_at, revoked_by,
-                rotated_from, scan_count, last_scanned_at, created_at, updated_at`,
-      [ctx, input.table_id, token, input.expires_at || null]
-    );
-    return result.rows[0];
-  });
+  if (resolved.expires_at && new Date(resolved.expires_at) < new Date()) {
+    throw new ConflictError('El código QR ha expirado');
+  }
+
+  if (resolved.restaurant_status !== 'active') {
+    throw new ConflictError('El restaurante no está disponible actualmente');
+  }
+
+  if (resolved.table_status !== 'active') {
+    throw new ConflictError('La mesa no está activa');
+  }
+
+  return resolved;
+}
+
+export async function createQrToken(
+  client: PoolClient,
+  input: CreateQrTokenInput
+): Promise<QrToken> {
+  const ctx = await assertTenantContext(client);
+  if (!ctx) {
+    throw new Error('Contexto de tenant no establecido');
+  }
+
+  const tableResult = await client.query(
+    'SELECT id FROM tables WHERE id = $1 AND restaurant_id = $2',
+    [input.table_id, ctx]
+  );
+  if (tableResult.rows.length === 0) {
+    throw new NotFoundError('Mesa no encontrada');
+  }
+
+  await client.query(
+    `UPDATE table_qr_tokens
+     SET active = FALSE, updated_at = NOW()
+     WHERE table_id = $1 AND restaurant_id = $2 AND active = TRUE`,
+    [input.table_id, ctx]
+  );
+
+  const token = generateQrToken();
+
+  const result = await client.query(
+    `INSERT INTO table_qr_tokens (restaurant_id, table_id, token, active, expires_at)
+     VALUES ($1, $2, $3, TRUE, $4)
+     RETURNING id, restaurant_id, table_id, token, active, expires_at, revoked_at, revoked_by,
+              rotated_from, scan_count, last_scanned_at, created_at, updated_at`,
+    [ctx, input.table_id, token, input.expires_at || null]
+  );
+  return result.rows[0];
 }
 
 export async function getQrTokenById(client: PoolClient, id: string): Promise<QrToken> {
@@ -106,44 +155,47 @@ export async function getActiveQrTokenByTable(
   return result.rows.length > 0 ? result.rows[0] : null;
 }
 
-export async function validateQrToken(token: string): Promise<QrToken> {
-  return withTransaction(async (client: PoolClient) => {
-    const ctx = await assertTenantContext(client);
-    if (!ctx) {
-      throw new Error('Contexto de tenant no establecido');
-    }
+export async function validateQrToken(
+  client: PoolClient,
+  token: string
+): Promise<QrToken> {
+  const ctx = await assertTenantContext(client);
+  if (!ctx) {
+    throw new Error('Contexto de tenant no establecido');
+  }
 
-    const qrResult = await client.query(
-      `SELECT id, restaurant_id, table_id, token, active, expires_at, revoked_at, revoked_by,
-              rotated_from, scan_count, last_scanned_at, created_at, updated_at
-       FROM table_qr_tokens
-       WHERE token = $1 AND restaurant_id = $2`,
-      [token, ctx]
-    );
+  const qrResult = await client.query(
+    `SELECT id, restaurant_id, table_id, token, active, expires_at, revoked_at, revoked_by,
+            rotated_from, scan_count, last_scanned_at, created_at, updated_at
+     FROM table_qr_tokens
+     WHERE token = $1 AND restaurant_id = $2`,
+    [token, ctx]
+  );
 
-    if (qrResult.rows.length === 0) {
-      throw new NotFoundError('Token QR no válido');
-    }
+  if (qrResult.rows.length === 0) {
+    throw new NotFoundError('Token QR no válido');
+  }
 
-    const qr = qrResult.rows[0];
+  const qr: QrToken = qrResult.rows[0];
 
-    if (!qr.active) {
-      throw new ConflictError('El código QR ha sido desactivado');
-    }
+  if (!qr.active) {
+    throw new ConflictError('El código QR ha sido desactivado');
+  }
 
-    if (qr.expires_at && new Date(qr.expires_at) < new Date()) {
-      throw new ConflictError('El código QR ha expirado');
-    }
+  if (qr.expires_at && new Date(qr.expires_at) < new Date()) {
+    throw new ConflictError('El código QR ha expirado');
+  }
 
-    await client.query(
-      `UPDATE table_qr_tokens
-       SET scan_count = scan_count + 1, last_scanned_at = NOW(), updated_at = NOW()
-       WHERE id = $1`,
-      [qr.id]
-    );
+  const updated = await client.query(
+    `UPDATE table_qr_tokens
+     SET scan_count = scan_count + 1, last_scanned_at = NOW(), updated_at = NOW()
+     WHERE id = $1 AND restaurant_id = $2
+     RETURNING id, restaurant_id, table_id, token, active, expires_at, revoked_at, revoked_by,
+              rotated_from, scan_count, last_scanned_at, created_at, updated_at`,
+    [qr.id, ctx]
+  );
 
-    return qr;
-  });
+  return updated.rows[0];
 }
 
 export async function revokeQrToken(
@@ -181,30 +233,27 @@ export async function regenerateQrToken(
     throw new Error('Contexto de tenant no establecido');
   }
 
-  return withTransaction(async (client: PoolClient) => {
-    const current = await getActiveQrTokenByTable(client, tableId);
+  const current = await getActiveQrTokenByTable(client, tableId);
+  const token = generateQrToken();
 
-    const token = generateQrToken();
-
-    const result = await client.query(
-      `INSERT INTO table_qr_tokens (restaurant_id, table_id, token, active, expires_at, rotated_from)
-       VALUES ($1, $2, $3, TRUE, NULL, $4)
-       RETURNING id, restaurant_id, table_id, token, active, expires_at, revoked_at, revoked_by,
-                rotated_from, scan_count, last_scanned_at, created_at, updated_at`,
-      [ctx, tableId, token, current?.id || null]
+  if (current) {
+    await client.query(
+      `UPDATE table_qr_tokens
+       SET active = FALSE, updated_at = NOW()
+       WHERE id = $1 AND restaurant_id = $2`,
+      [current.id, ctx]
     );
+  }
 
-    if (current) {
-      await client.query(
-        `UPDATE table_qr_tokens
-         SET active = FALSE, updated_at = NOW()
-         WHERE id = $1 AND restaurant_id = $2`,
-        [current.id, ctx]
-      );
-    }
+  const result = await client.query(
+    `INSERT INTO table_qr_tokens (restaurant_id, table_id, token, active, expires_at, rotated_from)
+     VALUES ($1, $2, $3, TRUE, NULL, $4)
+     RETURNING id, restaurant_id, table_id, token, active, expires_at, revoked_at, revoked_by,
+              rotated_from, scan_count, last_scanned_at, created_at, updated_at`,
+    [ctx, tableId, token, current?.id || null]
+  );
 
-    return result.rows[0];
-  });
+  return result.rows[0];
 }
 
 export async function listQrTokens(client: PoolClient): Promise<QrToken[]> {
@@ -225,6 +274,7 @@ export async function listQrTokens(client: PoolClient): Promise<QrToken[]> {
 }
 
 export default {
+  resolveQrTokenPublic,
   createQrToken,
   getQrTokenById,
   getActiveQrTokenByTable,

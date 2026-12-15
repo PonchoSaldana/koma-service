@@ -1,6 +1,7 @@
 import { PoolClient } from 'pg';
-import { withTenantContext, assertTenantContext, withTransaction } from '../../../shared/db/connection';
+import { assertTenantContext } from '../../../shared/db/connection';
 import { NotFoundError, ConflictError } from '../../../shared/errors';
+import { revokeParticipantsBySession } from '../participants/repository';
 
 export interface TableSession {
   id: string;
@@ -55,60 +56,61 @@ export async function getActiveSessionByTable(
   return result.rows.length > 0 ? result.rows[0] : null;
 }
 
-export async function openSession(input: OpenSessionInput): Promise<TableSession> {
-  return withTransaction(async (client: PoolClient) => {
-    const ctx = await assertTenantContext(client);
-    if (!ctx) {
-      throw new Error('Contexto de tenant no establecido');
-    }
+export async function openSession(
+  client: PoolClient,
+  input: OpenSessionInput
+): Promise<TableSession> {
+  const ctx = await assertTenantContext(client);
+  if (!ctx) {
+    throw new Error('Contexto de tenant no establecido');
+  }
 
-    // Verificar que la mesa existe y pertenece al restaurante
-    const tableResult = await client.query(
-      `SELECT id, status FROM tables WHERE id = $1 AND restaurant_id = $2`,
-      [input.table_id, ctx]
+  // Verificar que la mesa existe y pertenece al restaurante
+  const tableResult = await client.query(
+    `SELECT id, status FROM tables WHERE id = $1 AND restaurant_id = $2`,
+    [input.table_id, ctx]
+  );
+  if (tableResult.rows.length === 0) {
+    throw new NotFoundError('Mesa no encontrada');
+  }
+  if (tableResult.rows[0].status !== 'active') {
+    throw new ConflictError('La mesa no está activa');
+  }
+
+  // Reutilizar sesión abierta si ya existe (D13)
+  const existing = await getActiveSessionByTable(client, input.table_id);
+  if (existing) {
+    return existing;
+  }
+
+  // Validar qr_token_id si se proporciona
+  if (input.qr_token_id) {
+    const qrResult = await client.query(
+      `SELECT id FROM table_qr_tokens WHERE id = $1 AND table_id = $2 AND restaurant_id = $3 AND active = TRUE`,
+      [input.qr_token_id, input.table_id, ctx]
     );
-    if (tableResult.rows.length === 0) {
-      throw new NotFoundError('Mesa no encontrada');
+    if (qrResult.rows.length === 0) {
+      throw new NotFoundError('Token QR no válido para esta mesa');
     }
-    if (tableResult.rows[0].status !== 'active') {
-      throw new ConflictError('La mesa no está activa');
-    }
+  }
 
-    // Verificar que no exista una sesión abierta ya
-    const existing = await getActiveSessionByTable(client, input.table_id);
-    if (existing) {
-      return existing;
-    }
+  const result = await client.query(
+    `INSERT INTO table_sessions (restaurant_id, table_id, qr_token_id, device_fingerprint, status)
+     VALUES ($1, $2, $3, $4, 'open')
+     RETURNING id, restaurant_id, table_id, qr_token_id, device_fingerprint, opened_at, closed_at,
+              status, subtotal, tax_total, discount_total, total_amount, amount_paid, amount_pending,
+              closed_by, created_at, updated_at`,
+    [ctx, input.table_id, input.qr_token_id || null, input.device_fingerprint || null]
+  );
 
-    // Validar qr_token_id si se proporciona
-    if (input.qr_token_id) {
-      const qrResult = await client.query(
-        `SELECT id FROM table_qr_tokens WHERE id = $1 AND table_id = $2 AND restaurant_id = $3 AND active = TRUE`,
-        [input.qr_token_id, input.table_id, ctx]
-      );
-      if (qrResult.rows.length === 0) {
-        throw new NotFoundError('Token QR no válido para esta mesa');
-      }
-    }
+  // Vincular la sesión como current_session_id en la mesa
+  await client.query(
+    `UPDATE tables SET current_session_id = $1, updated_at = NOW()
+     WHERE id = $2 AND restaurant_id = $3`,
+    [result.rows[0].id, input.table_id, ctx]
+  );
 
-    const result = await client.query(
-      `INSERT INTO table_sessions (restaurant_id, table_id, qr_token_id, device_fingerprint, status)
-       VALUES ($1, $2, $3, $4, 'open')
-       RETURNING id, restaurant_id, table_id, qr_token_id, device_fingerprint, opened_at, closed_at,
-                status, subtotal, tax_total, discount_total, total_amount, amount_paid, amount_pending,
-                closed_by, created_at, updated_at`,
-      [ctx, input.table_id, input.qr_token_id || null, input.device_fingerprint || null]
-    );
-
-    // Vincular la sesión como current_session_id en la mesa
-    await client.query(
-      `UPDATE tables SET current_session_id = $1, updated_at = NOW()
-       WHERE id = $2 AND restaurant_id = $3`,
-      [result.rows[0].id, input.table_id, ctx]
-    );
-
-    return result.rows[0];
-  });
+  return result.rows[0];
 }
 
 export async function getSessionById(client: PoolClient, id: string): Promise<TableSession> {
@@ -149,6 +151,11 @@ export async function closeSession(
     throw new ConflictError('La sesión ya está cerrada');
   }
 
+  // Regla D13: no se puede cerrar la sesión si existe saldo pendiente
+  if (Number(session.amount_pending) > 0) {
+    throw new ConflictError('No se puede cerrar la sesión mientras exista saldo pendiente');
+  }
+
   const result = await client.query(
     `UPDATE table_sessions
      SET status = 'closed', closed_at = NOW(), closed_by = $1, updated_at = NOW()
@@ -158,6 +165,9 @@ export async function closeSession(
               closed_by, created_at, updated_at`,
     [input.closed_by, id, ctx]
   );
+
+  // Revocar participantes activos de la sesión cerrada (el QR permanente sigue activo, D13)
+  await revokeParticipantsBySession(client, id);
 
   // Liberar la mesa (quitar current_session_id si apunta a esta sesión)
   await client.query(

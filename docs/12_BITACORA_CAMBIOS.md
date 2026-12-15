@@ -139,7 +139,21 @@
 5. `tests/isolation/multi-tenant-isolation.test.ts`: corregido error de sintaxis, orden de inserción de `roles`, creación de `table_sessions` antes de `orders`, separación de `adminPool` (seed/cleanup) y `appPool` (`saas_app`, pruebas RLS reales), y verificación explícita de `rolbypassrls = false` y `relforcerowsecurity = true`.
 6. `.gitignore` creado y repositorio sincronizado con `https://github.com/PonchoSaldana/saas-restaurantes` (`main`).
 
-**Siguiente paso:** Iniciar Sprint 2 (QR, mesas y sesiones: HU-2.1, HU-2.2, HU-2.3) y agregar migración para `session_participants` y `order_item_participant_split` (D12/D13).
+**Siguiente paso:** Cuando Docker Desktop esté instalado, validar `docker-compose.yml` con PgBouncer; continuar con catálogo/menú (HU-2.3, HU-5.1) y autenticación de personal para exponer endpoints administrativos de mesas/QR, luego Sprint 4 (pedidos, cocina y SSE).
+
+## Sprint 2 — QR, mesas y sesiones (15 de diciembre de 2026)
+
+1. `migrations/004_session_participants_and_splits.sql`:
+   - Índice único parcial `uq_table_sessions_one_open_per_table` (garantía en BD de máximo una sesión abierta por mesa, D13).
+   - Tablas `session_participants` (D13) y `order_item_participant_split` (D12) con `FORCE ROW LEVEL SECURITY` y políticas RLS `NULLIF(..., '')::UUID`.
+   - Función `app.resolve_qr_token(TEXT)` (`SECURITY DEFINER`) para resolver tokens QR opacos sin otorgar lectura cruzada a `saas_app`, con políticas `SELECT` mínimas para `saas_migrator` (sin `BYPASSRLS`).
+2. `src/modules/tables/tables/repository.ts`: corregido `createTable` para usar `runWithRestaurant(restaurantId, ...)` + `createTableClient`.
+3. `src/modules/tables/qr_tokens/repository.ts`: eliminados `withTransaction` sin contexto de tenant; agregado `resolveQrTokenPublic()`.
+4. `src/modules/tables/participants/repository.ts` e `index.ts` (NUEVO): `registerOrGetParticipant`, `listActiveParticipants`, `isParticipantActive`, `revokeParticipantsBySession`.
+5. `src/modules/tables/sessions/repository.ts`: `openSession` recibe `client` con contexto de tenant; `closeSession` bloquea cierre con `amount_pending > 0`, revoca participantes activos y libera la mesa conservando el QR permanente (D13).
+6. `src/modules/tables/routes.ts`, `src/app.ts` (NUEVO) y `src/index.ts`: servidor Express con `helmet`, `cors`, `/health`, `POST /api/public/qr/:token/scan` y `GET /api/client/session` (protegido por device-token JWT y verificación de participante activo).
+7. `tests/tables/qr-sessions.test.ts` (NUEVO): 8 pruebas de integración de mesas, QR (alta entropía, rotación, revocación), sesiones únicas, múltiples participantes, bloqueo de cierre con saldo pendiente, revocación de participantes al cierre y `FORCE RLS`.
+8. Resultado `npm test`: **2/2 suites, 25/25 pruebas aprobadas** en PostgreSQL 18.1. `npx tsc --noEmit`: **0 errores**.
 
 ---
 

@@ -164,29 +164,31 @@ async function setCurrentSessionClient(
 
 // --- Métodos públicos que establecen su propio contexto de tenant ---
 
-export async function createTable(input: CreateTableInput): Promise<Table> {
-  return withTransaction(async (client: PoolClient) => {
-    const ctx = await assertTenantContext(client);
-    if (!ctx) {
-      throw new Error('Contexto de tenant no establecido');
-    }
+export async function createTableClient(client: PoolClient, input: CreateTableInput): Promise<Table> {
+  const ctx = await assertTenantContext(client);
+  if (!ctx) {
+    throw new Error('Contexto de tenant no establecido');
+  }
 
-    const existing = await client.query(
-      'SELECT id FROM tables WHERE restaurant_id = $1 AND code = $2',
-      [ctx, input.code]
-    );
-    if (existing.rows.length > 0) {
-      throw new ConflictError(`Ya existe una mesa con el código '${input.code}'`);
-    }
+  const existing = await client.query(
+    'SELECT id FROM tables WHERE restaurant_id = $1 AND code = $2',
+    [ctx, input.code]
+  );
+  if (existing.rows.length > 0) {
+    throw new ConflictError(`Ya existe una mesa con el código '${input.code}'`);
+  }
 
-    const result = await client.query(
-      `INSERT INTO tables (restaurant_id, name, code, capacity, status)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, restaurant_id, name, code, capacity, status, current_session_id, created_at, updated_at`,
-      [ctx, input.name, input.code, input.capacity || 1, input.status || 'active']
-    );
-    return result.rows[0];
-  });
+  const result = await client.query(
+    `INSERT INTO tables (restaurant_id, name, code, capacity, status)
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING id, restaurant_id, name, code, capacity, status, current_session_id, created_at, updated_at`,
+    [ctx, input.name, input.code, input.capacity || 1, input.status || 'active']
+  );
+  return result.rows[0];
+}
+
+export async function createTable(restaurantId: string, input: CreateTableInput): Promise<Table> {
+  return runWithRestaurant(restaurantId, (client) => createTableClient(client, input));
 }
 
 /**

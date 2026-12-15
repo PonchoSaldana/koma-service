@@ -17,6 +17,7 @@ const MIGRATIONS = [
   '001_platform.sql',
   '002_tenant_core.sql',
   '003_rls_policies.sql',
+  '004_session_participants_and_splits.sql',
 ];
 
 export default async function globalSetup() {
