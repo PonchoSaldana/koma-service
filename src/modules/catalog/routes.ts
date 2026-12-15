@@ -4,6 +4,7 @@ import { runWithRestaurant } from '../../shared/middleware/tenant-middleware';
 import { requireClientAuth, requireStaffAuth } from '../../shared/middleware/auth-middleware';
 import { UnauthorizedError, ValidationError } from '../../shared/errors';
 import { isParticipantActive } from '../tables/participants/repository';
+import { emitTenantEvent } from '../../shared/realtime/sse';
 import {
   createCategory,
   createProduct,
@@ -217,6 +218,12 @@ catalogRouter.patch(
       const product = await runWithRestaurant(staff.restaurant_id, (client) =>
         setProductAvailability(client, String(req.params.id), parsed.data.is_available)
       );
+
+      emitTenantEvent(staff.restaurant_id, 'product.availability_changed', {
+        product_id: product.id,
+        is_available: product.is_available,
+      });
+
       res.status(200).json({ product });
     } catch (error) {
       next(error);

@@ -1,19 +1,19 @@
 # Estado del Proyecto — SaaS de Restaurantes
 
 **Fecha:** 15 de diciembre de 2026  
-**Sprint actual:** Sprint 3 — Catálogo de menú y autenticación de personal (**COMPLETADO**)  
-**Versión:** 1.3.0 (Sprints 1–3 verificados contra PostgreSQL 18.1)
+**Sprint actual:** Sprint 4 — Pedidos, cocina y tiempo real SSE (**COMPLETADO**)  
+**Versión:** 1.4.0 (Sprints 1–4 verificados contra PostgreSQL 18.1)
 
 ---
 
 ## Resumen ejecutivo
 
-Se completaron y verificaron los **Sprints 1, 2 y 3 (backend)** contra PostgreSQL 18.1 real en Windows:
-- `docker-compose.yml` validado con Docker Desktop `29.10.2` (puertos configurables `5433`/`6433` para no chocar con servicios locales `5432`/`6432`).
+Se completaron y verificaron los **Sprints 1, 2, 3 y 4 (backend)** contra PostgreSQL 18.1 real en Windows:
+- `docker-compose.yml` validado con Docker Desktop `29.10.2` (puertos configurables `5433`/`6433`).
 - Compilación TypeScript (`npx tsc --noEmit`) **sin errores**.
-- 5 migraciones SQL ejecutadas sin errores sobre `saas_restaurants` (`001`–`005`) con `FORCE ROW LEVEL SECURITY` en todas las tablas multi-tenant (D10), esquema `app`, `uq_table_sessions_one_open_per_table`, `app.resolve_qr_token()`, `menu_categories`, `products` y `app.get_user_memberships()`.
-- Suite completa de pruebas (`npm test`): **3/3 suites, 30/30 pruebas aprobadas** usando el rol real `saas_app` (sin `SUPERUSER` ni `BYPASSRLS`).
-- Endpoints Express activos: `/health`, `POST /api/auth/login`, `POST /api/public/qr/:token/scan`, `GET /api/client/session`, `GET /api/client/menu`, `/api/admin/categories`, `/api/admin/products` y `PATCH /api/admin/products/:id/availability`.
+- 5 migraciones SQL ejecutadas sin errores sobre `saas_restaurants` (`001`–`005`) con `FORCE ROW LEVEL SECURITY` en todas las tablas multi-tenant (D10).
+- Suite completa de pruebas (`npm test`): **4/4 suites, 35/35 pruebas aprobadas** usando el rol real `saas_app` (sin `SUPERUSER` ni `BYPASSRLS`).
+- Flujo completo operativo: login de personal, escaneo QR y múltiples participantes por sesión (D13), menú digital, pedidos con snapshots de precio/impuesto (D3), aprobación obligatoria del mesero antes de cocina (D7), cancelación auditada sin borrar historial (D6), y notificaciones SSE aisladas por tenant/sesión (D8).
 - Repositorio sincronizado en GitHub privado: `https://github.com/PonchoSaldana/saas-restaurantes` (rama `main`).
 
 ---

@@ -139,7 +139,19 @@
 5. `tests/isolation/multi-tenant-isolation.test.ts`: corregido error de sintaxis, orden de inserción de `roles`, creación de `table_sessions` antes de `orders`, separación de `adminPool` (seed/cleanup) y `appPool` (`saas_app`, pruebas RLS reales), y verificación explícita de `rolbypassrls = false` y `relforcerowsecurity = true`.
 6. `.gitignore` creado y repositorio sincronizado con `https://github.com/PonchoSaldana/saas-restaurantes` (`main`).
 
-**Siguiente paso:** Sprint 4 — Pedidos, cocina (aprobación de mesero D7, cancelación auditada D6, snapshots de precio/impuesto D3) y canal SSE en tiempo real (D8).
+**Siguiente paso:** Sprint 5/6 — Cuentas, pagos parciales idempotentes (D4), propinas opcionales (D5), división de cuenta entre participantes (D12) y cierre de sesión con liberación de mesa (D13).
+
+## Sprint 4 — Pedidos, cocina y SSE en tiempo real (15 de diciembre de 2026)
+
+1. `src/shared/realtime/sse.ts` (NUEVO): hub Server-Sent Events aislado por `restaurant_id` (y `session_id` para clientes), con heartbeat `keep-alive` y limpieza al desconectarse (D8).
+2. `src/modules/orders/repository.ts` e `index.ts` (NUEVO):
+   - `createOrder`: crea pedidos en `pending` (D7) con snapshots de `product_name`, `product_description`, `unit_price`, `tax_rate`, `tax_amount` (impuestos incluidos por defecto, D3), recalcula totales de `table_sessions` y escribe `audit_logs`.
+   - `listKitchenQueue`: excluye pedidos `pending` hasta ser aprobados (D7).
+   - `approveOrder`, `transitionOrderStatus` (máquina de estados estricta) y `cancelOrder` (motivo obligatorio, rol admin/owner para `in_preparing`/`ready`, sin borrar historial, D6).
+3. `src/modules/orders/routes.ts` (NUEVO): endpoints SSE (`/api/staff/events`, `/api/client/events`), cliente (`POST/GET /api/client/orders`) y operación (`/api/staff/orders`, `/api/kitchen/queue`, `/approve`, `/status`, `/cancel`).
+4. `src/modules/catalog/routes.ts`: emite evento SSE `product.availability_changed` al cambiar disponibilidad de producto.
+5. `tests/orders/orders-and-kitchen.test.ts` (NUEVO): 5 pruebas cubriendo snapshots históricos (D3), aprobación/cola de cocina (D7), transiciones válidas e inválidas, cancelación auditada (D6), aislamiento RLS y rechazo en productos agotados o sesiones cerradas.
+6. Resultado `npm test`: **4/4 suites, 35/35 pruebas aprobadas** en PostgreSQL 18.1. `npx tsc --noEmit`: **0 errores**.
 
 ## Sprint 3 — Catálogo de menú, autenticación de personal y Docker Compose (15 de diciembre de 2026)
 
