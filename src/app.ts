@@ -6,6 +6,7 @@ import { tablesRouter } from './modules/tables/routes';
 import { authRouter } from './modules/auth/routes';
 import { catalogRouter } from './modules/catalog/routes';
 import { ordersRouter } from './modules/orders/routes';
+import { billsRouter } from './modules/bills/routes';
 
 export function createApp() {
   const app = express();
@@ -27,6 +28,7 @@ export function createApp() {
   app.use(tablesRouter);
   app.use(catalogRouter);
   app.use(ordersRouter);
+  app.use(billsRouter);
 
   // Manejo centralizado de errores
   app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {

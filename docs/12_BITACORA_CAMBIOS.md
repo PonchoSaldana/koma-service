@@ -139,7 +139,19 @@
 5. `tests/isolation/multi-tenant-isolation.test.ts`: corregido error de sintaxis, orden de inserción de `roles`, creación de `table_sessions` antes de `orders`, separación de `adminPool` (seed/cleanup) y `appPool` (`saas_app`, pruebas RLS reales), y verificación explícita de `rolbypassrls = false` y `relforcerowsecurity = true`.
 6. `.gitignore` creado y repositorio sincronizado con `https://github.com/PonchoSaldana/saas-restaurantes` (`main`).
 
-**Siguiente paso:** Sprint 5/6 — Cuentas, pagos parciales idempotentes (D4), propinas opcionales (D5), división de cuenta entre participantes (D12) y cierre de sesión con liberación de mesa (D13).
+**Siguiente paso:** Sprint 7/8 — Reportes financieros diferenciados (ventas, cobros, descuentos, impuestos, devoluciones, propinas y utilidad estimada solo con costos suficientes D11), consulta de `audit_logs` y endpoints administrativos de mesas/QR y trabajadores.
+
+## Sprint 5/6 — Cuentas, pagos idempotentes, propinas, división y cierre (15 de diciembre de 2026)
+
+1. `src/modules/bills/repository.ts` e `index.ts` (NUEVO):
+   - `getOrCreateBillForSession`: cuenta consolidada con snapshots en `bill_items` y sincronización de totales con `table_sessions`.
+   - `recordPayment`: pagos parciales (`cash`, `card`, `transfer`, `voucher`, `other`, **D4**), bloqueo `FOR UPDATE` contra doble cobro, idempotencia por `idempotency_key` (`idempotent_replay`), propinas opcionales fijas o % separadas del consumo (**D5**).
+   - `assignItemSplit` / `listSplitsBySession`: división de `order_items` entre `session_participants` validando que la suma no exceda la cantidad del artículo (**D12**).
+   - `recordRefund`: devoluciones vinculadas a un pago sin borrar historial financiero.
+   - `closeBillAndSession`: bloquea cierre con saldo pendiente, cierra `table_session`, revoca participantes activos y libera la mesa dejando el QR permanente activo (**D13**).
+2. `src/modules/bills/routes.ts` (NUEVO): rutas de cliente (`/api/client/bill/request`, `/api/client/bill`, `/api/client/bill/splits`) y operación (`/api/staff/sessions/:sessionId/bill`, `/api/staff/bills/:billId`, `/payments`, `/close`, `/splits`, `/api/staff/payments/:paymentId/refunds`), conectadas a SSE (`bill.requested`, `bill.status_changed`, `table.session_changed`).
+3. `tests/bills/bills-and-payments.test.ts` (NUEVO): 6 pruebas de integración verificando snapshots, división de cuenta, idempotencia, propinas, bloqueo de cierre con saldo pendiente, aislamiento RLS, reembolsos y revocación de participantes.
+4. Resultado `npm test`: **5/5 suites, 41/41 pruebas aprobadas** en PostgreSQL 18.1. `npx tsc --noEmit`: **0 errores**.
 
 ## Sprint 4 — Pedidos, cocina y SSE en tiempo real (15 de diciembre de 2026)
 
