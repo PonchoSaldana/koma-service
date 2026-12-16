@@ -7,21 +7,21 @@ dotenv.config();
 async function main() {
   const port = parseInt(process.env.PORT || '3000', 10);
 
-  console.log('SaaS Restaurantes - Backend Node.js + TypeScript + PostgreSQL RLS');
-  console.log('Iniciando verificación de conexión...');
+  console.log('Koma SaaS - Backend Node.js + TypeScript + PostgreSQL RLS');
+
+  const app = createApp();
+  app.listen(port, '0.0.0.0', () => {
+    console.log(`Servidor escuchando en http://0.0.0.0:${port}`);
+  });
 
   try {
     const result = await query('SELECT version() AS version, current_database() AS database');
     console.log('Conectado a PostgreSQL:', result.rows[0].database);
-    console.log('Versión:', result.rows[0].version);
-
-    const app = createApp();
-    app.listen(port, () => {
-      console.log(`Servidor API escuchando en http://localhost:${port}`);
-    });
   } catch (error) {
-    console.error('Error al iniciar el backend:', error);
-    process.exit(1);
+    console.error(
+      'Advertencia: no se pudo conectar a PostgreSQL al arrancar (verifica DATABASE_URL / DB_HOST):',
+      error instanceof Error ? error.message : error
+    );
   }
 }
 
