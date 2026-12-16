@@ -78,7 +78,7 @@ export function App() {
             path="/cocina"
             element={
               <ProtectedStaffRoute
-                allowedRoles={['kitchen', 'waiter', 'restaurant_admin', 'restaurant_owner']}
+                allowedRoles={['kitchen', 'restaurant_admin', 'restaurant_owner']}
               >
                 <KitchenPage />
               </ProtectedStaffRoute>

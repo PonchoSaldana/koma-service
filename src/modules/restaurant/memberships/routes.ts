@@ -6,12 +6,31 @@ import { ValidationError } from '../../../shared/errors';
 import { parseUuid } from '../../../shared/validation/uuid';
 import { inviteWorker, listWorkers, updateWorkerMembership } from './repository';
 
-const inviteSchema = z.object({
-  email: z.string().trim().email(),
-  full_name: z.string().trim().min(2).max(255),
-  password: z.string().min(8).max(128),
-  role: z.enum(['restaurant_admin', 'waiter', 'kitchen']),
-});
+const strongPasswordSchema = z
+  .string()
+  .min(8, 'Mínimo 8 caracteres')
+  .max(128)
+  .regex(/[A-Z]/, 'Debe incluir una mayúscula')
+  .regex(/[a-z]/, 'Debe incluir una minúscula')
+  .regex(/[0-9]/, 'Debe incluir un número')
+  .regex(/[^A-Za-z0-9]/, 'Debe incluir un carácter especial');
+
+const inviteSchema = z
+  .object({
+    email: z.string().trim().email().optional().or(z.literal('')),
+    username: z
+      .string()
+      .trim()
+      .regex(/^[a-zA-Z0-9_.-]{3,32}$/, 'Usuario de 3 a 32 caracteres (letras, números, ., _, -)')
+      .optional()
+      .or(z.literal('')),
+    full_name: z.string().trim().min(2).max(255),
+    password: strongPasswordSchema,
+    role: z.enum(['restaurant_admin', 'waiter', 'kitchen']),
+  })
+  .refine((d) => Boolean(d.email?.trim() || d.username?.trim()), {
+    message: 'Debes indicar usuario o correo electrónico',
+  });
 
 const updateWorkerSchema = z.object({
   role: z.enum(['restaurant_admin', 'waiter', 'kitchen']).optional(),

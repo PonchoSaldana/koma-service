@@ -25,7 +25,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   restaurant: AuthRestaurant | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<AuthRestaurant>;
+  login: (identifier: string, password: string) => Promise<AuthRestaurant>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -56,12 +56,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refresh();
   }, []);
 
-  const login = async (email: string, password: string) => {
+  const login = async (identifier: string, password: string) => {
     const data = await apiRequest<{ user: AuthUser; restaurant: AuthRestaurant }>(
       '/api/auth/login',
       {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ identifier, password }),
       }
     );
     setUser(data.user);

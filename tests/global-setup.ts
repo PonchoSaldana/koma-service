@@ -22,6 +22,7 @@ const MIGRATIONS = [
   '006_onboarding_and_plans.sql',
   '007_platform_admins.sql',
   '008_platform_restaurants_list.sql',
+  '009_employee_username.sql',
 ];
 
 export default async function globalSetup() {

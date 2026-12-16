@@ -46,6 +46,7 @@ interface QrRow {
 interface WorkerRow {
   membership_id: string;
   email: string;
+  username: string | null;
   full_name: string;
   role: string;
   is_active: boolean;
@@ -98,7 +99,7 @@ export function AdminPage() {
   const [tableCap, setTableCap] = useState('4');
 
   const [workerName, setWorkerName] = useState('');
-  const [workerEmail, setWorkerEmail] = useState('');
+  const [workerUsername, setWorkerUsername] = useState('');
   const [workerPass, setWorkerPass] = useState('');
   const [workerRole, setWorkerRole] = useState<'waiter' | 'kitchen' | 'restaurant_admin'>('waiter');
 
@@ -283,16 +284,16 @@ export function AdminPage() {
         method: 'POST',
         body: JSON.stringify({
           full_name: workerName,
-          email: workerEmail,
+          username: workerUsername,
           password: workerPass,
           role: workerRole,
         }),
       });
       setWorkerName('');
-      setWorkerEmail('');
+      setWorkerUsername('');
       setWorkerPass('');
       await loadWorkers();
-      notify('Trabajador agregado.');
+      notify('Empleado creado. Ya puede entrar con su usuario y contraseña.');
     } catch (err) {
       notify(err instanceof ApiError ? err.message : 'Error al invitar trabajador.');
     }
@@ -455,31 +456,49 @@ export function AdminPage() {
           <div className="grid gap-6 lg:grid-cols-3">
             <form onSubmit={handleCreateTable} className="koma-card rounded-3xl p-5 space-y-3 h-fit">
               <h2 className="font-display text-base font-bold">Nueva mesa y QR</h2>
-              <input
-                required
-                value={tableName}
-                onChange={(e) => setTableName(e.target.value)}
-                placeholder="Nombre (ej. Mesa 5)"
-                className="w-full min-h-[42px] rounded-xl border border-[#E5E3DF] px-3 text-sm"
-              />
-              <input
-                required
-                value={tableCode}
-                onChange={(e) => setTableCode(e.target.value)}
-                placeholder="Código (ej. M-05)"
-                className="w-full min-h-[42px] rounded-xl border border-[#E5E3DF] px-3 text-sm"
-              />
-              <input
-                type="number"
-                min={1}
-                value={tableCap}
-                onChange={(e) => setTableCap(e.target.value)}
-                placeholder="Capacidad"
-                className="w-full min-h-[42px] rounded-xl border border-[#E5E3DF] px-3 text-sm"
-              />
+              <div>
+                <label htmlFor="tableName" className="block text-xs font-medium text-[#52525B] mb-1">
+                  Nombre de la mesa
+                </label>
+                <input
+                  id="tableName"
+                  required
+                  value={tableName}
+                  onChange={(e) => setTableName(e.target.value)}
+                  placeholder="Ej. Mesa 5"
+                  className="w-full min-h-[42px] rounded-xl border border-[#E5E4E0] px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="tableCode" className="block text-xs font-medium text-[#52525B] mb-1">
+                  Código interno
+                </label>
+                <input
+                  id="tableCode"
+                  required
+                  value={tableCode}
+                  onChange={(e) => setTableCode(e.target.value)}
+                  placeholder="Ej. M-05"
+                  className="w-full min-h-[42px] rounded-xl border border-[#E5E4E0] px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="tableCap" className="block text-xs font-medium text-[#52525B] mb-1">
+                  Número de personas (capacidad)
+                </label>
+                <input
+                  id="tableCap"
+                  type="number"
+                  min={1}
+                  value={tableCap}
+                  onChange={(e) => setTableCap(e.target.value)}
+                  placeholder="Ej. 4"
+                  className="w-full min-h-[42px] rounded-xl border border-[#E5E4E0] px-3 text-sm"
+                />
+              </div>
               <button
                 type="submit"
-                className="w-full min-h-[42px] rounded-xl bg-[#E85D2A] text-white text-xs font-semibold cursor-pointer"
+                className="w-full min-h-[42px] rounded-xl bg-[#E85D2A] hover:bg-[#C94A1C] text-white text-xs font-semibold cursor-pointer"
               >
                 Crear mesa
               </button>
@@ -566,55 +585,79 @@ export function AdminPage() {
         {tab === 'workers' && (
           <div className="grid gap-6 lg:grid-cols-3">
             <form onSubmit={handleInviteWorker} className="koma-card rounded-3xl p-5 space-y-3 h-fit">
-              <h2 className="font-display text-base font-bold">Invitar trabajador</h2>
-              <input
-                required
-                value={workerName}
-                onChange={(e) => setWorkerName(e.target.value)}
-                placeholder="Nombre completo"
-                className="w-full min-h-[42px] rounded-xl border border-[#E5E3DF] px-3 text-sm"
-              />
-              <input
-                required
-                type="email"
-                value={workerEmail}
-                onChange={(e) => setWorkerEmail(e.target.value)}
-                placeholder="Correo"
-                className="w-full min-h-[42px] rounded-xl border border-[#E5E3DF] px-3 text-sm"
-              />
+              <h2 className="font-display text-base font-bold">Crear perfil de empleado</h2>
+              <p className="text-xs text-[#52525B]">
+                Dale un usuario y contraseña para que entre directo a su vista (mesero o cocina).
+              </p>
+              <div>
+                <label htmlFor="workerName" className="block text-xs font-medium text-[#52525B] mb-1">
+                  Nombre completo
+                </label>
+                <input
+                  id="workerName"
+                  required
+                  value={workerName}
+                  onChange={(e) => setWorkerName(e.target.value)}
+                  placeholder="Ej. Carlos Ruiz"
+                  className="w-full min-h-[42px] rounded-xl border border-[#E5E4E0] px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="workerUsername" className="block text-xs font-medium text-[#52525B] mb-1">
+                  Usuario de acceso
+                </label>
+                <input
+                  id="workerUsername"
+                  required
+                  minLength={3}
+                  pattern="[a-zA-Z0-9_.\-]{3,32}"
+                  value={workerUsername}
+                  onChange={(e) => setWorkerUsername(e.target.value)}
+                  placeholder="ej. carlos_mesero"
+                  className="w-full min-h-[42px] rounded-xl border border-[#E5E4E0] px-3 text-sm"
+                />
+              </div>
               <PasswordInput
+                id="workerPass"
+                label="Contraseña"
                 value={workerPass}
                 onChange={setWorkerPass}
                 placeholder="Contraseña segura"
                 showStrengthChecklist
                 compact
               />
-              <select
-                value={workerRole}
-                onChange={(e) => setWorkerRole(e.target.value as typeof workerRole)}
-                className="w-full min-h-[42px] rounded-xl border border-[#E5E3DF] px-3 text-sm"
-              >
-                <option value="waiter">Mesero</option>
-                <option value="kitchen">Cocina</option>
-                <option value="restaurant_admin">Administrador</option>
-              </select>
+              <div>
+                <label htmlFor="workerRole" className="block text-xs font-medium text-[#52525B] mb-1">
+                  Puesto
+                </label>
+                <select
+                  id="workerRole"
+                  value={workerRole}
+                  onChange={(e) => setWorkerRole(e.target.value as typeof workerRole)}
+                  className="w-full min-h-[42px] rounded-xl border border-[#E5E4E0] px-3 text-sm"
+                >
+                  <option value="waiter">Mesero (solo vista Mesero)</option>
+                  <option value="kitchen">Cocina (solo vista Cocina)</option>
+                  <option value="restaurant_admin">Administrador</option>
+                </select>
+              </div>
               <button
                 type="submit"
-                className="w-full min-h-[42px] rounded-xl bg-[#E85D2A] text-white text-xs font-semibold cursor-pointer"
+                className="w-full min-h-[42px] rounded-xl bg-[#E85D2A] hover:bg-[#C94A1C] text-white text-xs font-semibold cursor-pointer"
               >
-                Agregar trabajador
+                Crear empleado
               </button>
             </form>
 
             <div className="lg:col-span-2 koma-card rounded-3xl p-5 space-y-3">
               <h2 className="font-display text-base font-bold">Personal ({workers.length})</h2>
-              <div className="divide-y divide-[#E5E3DF]">
+              <div className="divide-y divide-[#E5E4E0]">
                 {workers.map((w) => (
                   <div key={w.membership_id} className="py-3 flex items-center justify-between">
                     <div>
                       <p className="text-sm font-semibold">{w.full_name}</p>
-                      <p className="text-xs text-[#5A5D62]">
-                        {w.email} · {w.role}
+                      <p className="text-xs text-[#52525B]">
+                        {w.username ? `Usuario: ${w.username}` : w.email} · {w.role}
                       </p>
                     </div>
                     <span

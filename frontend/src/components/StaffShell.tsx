@@ -19,7 +19,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
     ...(role && ['waiter', 'restaurant_admin', 'restaurant_owner'].includes(role)
       ? [{ to: '/mesero', label: 'Mesero', icon: Utensils }]
       : []),
-    ...(role && ['kitchen', 'waiter', 'restaurant_admin', 'restaurant_owner'].includes(role)
+    ...(role && ['kitchen', 'restaurant_admin', 'restaurant_owner'].includes(role)
       ? [{ to: '/cocina', label: 'Cocina', icon: ChefHat }]
       : []),
     ...(role && ['restaurant_admin', 'restaurant_owner'].includes(role)

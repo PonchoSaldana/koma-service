@@ -10,6 +10,7 @@ export interface WorkerMembership {
   restaurant_id: string;
   user_id: string;
   email: string;
+  username: string | null;
   full_name: string;
   role: string;
   is_active: boolean;
@@ -32,6 +33,7 @@ export async function listWorkers(client: PoolClient): Promise<WorkerMembership[
        m.restaurant_id,
        m.user_id,
        u.email,
+       u.username,
        u.full_name,
        r.name AS role,
        m.is_active,
@@ -49,7 +51,8 @@ export async function listWorkers(client: PoolClient): Promise<WorkerMembership[
 export async function inviteWorker(
   client: PoolClient,
   input: {
-    email: string;
+    email?: string;
+    username?: string;
     full_name: string;
     password: string;
     role: WorkerRole;
@@ -57,6 +60,13 @@ export async function inviteWorker(
   }
 ): Promise<WorkerMembership> {
   const ctx = await requireCtx(client);
+
+  const rawUsername = input.username?.trim().toLowerCase() || null;
+  const rawEmail = input.email?.trim().toLowerCase() || null;
+
+  if (!rawUsername && !rawEmail) {
+    throw new ValidationError('Debes indicar un usuario o correo electrónico');
+  }
 
   // Verificar límite del plan (max_workers, HU-7.1)
   const limitRes = await client.query(
@@ -85,11 +95,22 @@ export async function inviteWorker(
   }
   const roleId = roleRes.rows[0].id;
 
-  const emailLower = input.email.toLowerCase().trim();
+  if (rawUsername) {
+    const usernameCheck = await client.query(
+      `SELECT id FROM users WHERE LOWER(username) = $1 LIMIT 1`,
+      [rawUsername]
+    );
+    if (usernameCheck.rows.length > 0) {
+      throw new ConflictError(`El usuario '${rawUsername}' ya está en uso`);
+    }
+  }
+
+  const emailToUse = rawEmail || `${rawUsername}.${ctx.slice(0, 8)}@empleado.koma.local`;
+
   let userId: string;
   const userRes = await client.query(
     `SELECT id FROM users WHERE LOWER(email) = $1 LIMIT 1`,
-    [emailLower]
+    [emailToUse]
   );
 
   if (userRes.rows.length > 0) {
@@ -98,10 +119,10 @@ export async function inviteWorker(
     const rounds = Math.max(parseInt(process.env.BCRYPT_SALT_ROUNDS || '12', 10), 12);
     const hash = await bcrypt.hash(input.password, rounds);
     const newUser = await client.query(
-      `INSERT INTO users (email, password_hash, full_name)
-       VALUES ($1, $2, $3)
+      `INSERT INTO users (email, username, password_hash, full_name, email_verified_at)
+       VALUES ($1, $2, $3, $4, NOW())
        RETURNING id`,
-      [emailLower, hash, input.full_name.trim()]
+      [emailToUse, rawUsername, hash, input.full_name.trim()]
     );
     userId = newUser.rows[0].id;
   }
@@ -124,7 +145,12 @@ export async function inviteWorker(
   await client.query(
     `INSERT INTO audit_logs (restaurant_id, user_id, action, entity_type, entity_id, new_values)
      VALUES ($1, $2, 'worker_invited', 'restaurant_membership', $3, $4)`,
-    [ctx, input.invited_by, memRes.rows[0].id, JSON.stringify({ email: emailLower, role: input.role })]
+    [
+      ctx,
+      input.invited_by,
+      memRes.rows[0].id,
+      JSON.stringify({ email: emailToUse, username: rawUsername, role: input.role }),
+    ]
   );
 
   const workers = await listWorkers(client);

@@ -7,10 +7,15 @@ import { createRateLimiter } from '../../shared/middleware/rate-limit';
 import { requireStaffAuth } from '../../shared/middleware/auth-middleware';
 import { ForbiddenError, UnauthorizedError, ValidationError } from '../../shared/errors';
 
-const loginSchema = z.object({
-  email: z.string().trim().email(),
-  password: z.string().min(1),
-});
+const loginSchema = z
+  .object({
+    identifier: z.string().trim().min(2).max(255).optional(),
+    email: z.string().trim().min(2).max(255).optional(),
+    password: z.string().min(1),
+  })
+  .refine((d) => Boolean(d.identifier || d.email), {
+    message: 'Ingresa tu usuario o correo',
+  });
 
 const loginRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
@@ -37,15 +42,15 @@ authRouter.post(
         throw new ValidationError('Credenciales inválidas');
       }
 
-      const email = parsed.data.email.toLowerCase();
+      const identifier = (parsed.data.identifier || parsed.data.email || '').toLowerCase();
       const password = parsed.data.password;
 
       const userRes = await query(
-        `SELECT id, email, password_hash, full_name, deleted_at
+        `SELECT id, email, username, password_hash, full_name, deleted_at
          FROM users
-         WHERE LOWER(email) = $1
+         WHERE LOWER(email) = $1 OR LOWER(username) = $1
          LIMIT 1`,
-        [email]
+        [identifier]
       );
 
       if (userRes.rows.length === 0 || userRes.rows[0].deleted_at) {

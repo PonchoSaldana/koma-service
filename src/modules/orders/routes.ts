@@ -162,7 +162,7 @@ ordersRouter.get(
 
 ordersRouter.get(
   '/api/kitchen/queue',
-  requireStaffAuth(['restaurant_owner', 'restaurant_admin', 'kitchen', 'waiter']),
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin', 'kitchen']),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const staff = req.staffContext!;
