@@ -21,6 +21,7 @@ export interface Product {
   price: number;
   tax_rate: number;
   is_available: boolean;
+  is_active: boolean;
   image_url: string | null;
   sort_order: number;
   created_at: Date;
@@ -171,7 +172,7 @@ export async function createProduct(
   // Verificar límite del plan (max_products, HU-7.1)
   const limitRes = await client.query(
     `SELECT p.max_products,
-            (SELECT COUNT(*) FROM products pr WHERE pr.restaurant_id = $1)::int AS current_products
+            (SELECT COUNT(*) FROM products pr WHERE pr.restaurant_id = $1 AND pr.is_active = TRUE)::int AS current_products
      FROM subscriptions s
      JOIN subscription_plans p ON p.id = s.plan_id
      WHERE s.restaurant_id = $1
@@ -198,7 +199,7 @@ export async function createProduct(
   const result = await client.query(
     `INSERT INTO products (restaurant_id, category_id, name, description, price, tax_rate, is_available, image_url, sort_order)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-     RETURNING id, restaurant_id, category_id, name, description, price, tax_rate, is_available, image_url, sort_order, created_at, updated_at`,
+     RETURNING id, restaurant_id, category_id, name, description, price, tax_rate, is_available, is_active, image_url, sort_order, created_at, updated_at`,
     [
       ctx,
       input.category_id ?? null,
@@ -218,9 +219,9 @@ export async function createProduct(
 export async function getProductById(client: PoolClient, id: string): Promise<Product> {
   const ctx = await requireCtx(client);
   const result = await client.query(
-    `SELECT id, restaurant_id, category_id, name, description, price, tax_rate, is_available, image_url, sort_order, created_at, updated_at
+    `SELECT id, restaurant_id, category_id, name, description, price, tax_rate, is_available, is_active, image_url, sort_order, created_at, updated_at
      FROM products
-     WHERE id = $1 AND restaurant_id = $2`,
+     WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE`,
     [id, ctx]
   );
   if (result.rows.length === 0) {
@@ -234,7 +235,7 @@ export async function listProducts(
   filter: ListProductsFilter = {}
 ): Promise<Product[]> {
   const ctx = await requireCtx(client);
-  const conditions: string[] = ['restaurant_id = $1'];
+  const conditions: string[] = ['restaurant_id = $1', 'is_active = TRUE'];
   const values: unknown[] = [ctx];
   let idx = 2;
 
@@ -252,7 +253,7 @@ export async function listProducts(
   }
 
   const result = await client.query(
-    `SELECT id, restaurant_id, category_id, name, description, price, tax_rate, is_available, image_url, sort_order, created_at, updated_at
+    `SELECT id, restaurant_id, category_id, name, description, price, tax_rate, is_available, is_active, image_url, sort_order, created_at, updated_at
      FROM products
      WHERE ${conditions.join(' AND ')}
      ORDER BY sort_order ASC, name ASC`,
@@ -327,7 +328,7 @@ export async function updateProduct(
     `UPDATE products
      SET ${setClauses.join(', ')}
      WHERE id = $${idx} AND restaurant_id = $${idx + 1}
-     RETURNING id, restaurant_id, category_id, name, description, price, tax_rate, is_available, image_url, sort_order, created_at, updated_at`,
+     RETURNING id, restaurant_id, category_id, name, description, price, tax_rate, is_available, is_active, image_url, sort_order, created_at, updated_at`,
     values
   );
 
@@ -335,6 +336,20 @@ export async function updateProduct(
     throw new NotFoundError('Producto no encontrado');
   }
   return result.rows[0];
+}
+
+export async function archiveProduct(client: PoolClient, id: string): Promise<void> {
+  const ctx = await requireCtx(client);
+  const result = await client.query(
+    `UPDATE products
+     SET is_active = FALSE, is_available = FALSE, updated_at = NOW()
+     WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE
+     RETURNING id`,
+    [id, ctx]
+  );
+  if (result.rows.length === 0) {
+    throw new NotFoundError('Producto no encontrado');
+  }
 }
 
 export async function setProductAvailability(

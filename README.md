@@ -20,7 +20,7 @@ Plataforma SaaS multi-restaurante para menú digital, pedidos por QR en mesa, op
 ## Estructura del proyecto
 
 - `src/`: API modular (`auth`, `onboarding`, `platform`, `restaurant`, `tables`, `catalog`, `orders`, `bills`, `reports`, `audit`, `shared`).
-- `migrations/`: migraciones SQL (`001_platform.sql` a `010_single_plan_799.sql`).
+- `migrations/`: migraciones SQL (`001_platform.sql` a `011_product_archiving.sql`).
 - `frontend/`: aplicación web y PWA para equipo/administración (desactivada en rutas de comensales `/m/:token`).
 - `amplify.yml`: especificación de compilación y cabeceras de seguridad para desplegar el frontend en AWS Amplify Hosting.
 - `tests/`: pruebas de aislamiento multi-tenant, QR/sesiones, catálogo/auth, pedidos/cocina, cuentas/pagos, reportes/auditoría, onboarding y seguridad HTTP.
@@ -38,7 +38,7 @@ Plataforma SaaS multi-restaurante para menú digital, pedidos por QR en mesa, op
 - `/m/:token` — Menú móvil para comensales mediante QR (pedidos, estado en vivo, solicitud de cuenta y descarga de recibo en PDF).
 - `/mesero` — Vista exclusiva de meseros (mesas, aprobación de pedidos QR, entregas y cobros).
 - `/cocina` — Vista exclusiva de cocina (cola de preparación aprobada en tiempo real).
-- `/admin` — Panel del propietario/administrador (menú con imagen opcional y costos, mesas y QR, equipo, reportes financieros con registro de ventas y exportación CSV/PDF, y configuración).
+- `/admin` — Panel del propietario/administrador (alta, edición y archivado de platillos; imágenes y costos; mesas y QR; equipo; reportes financieros; configuración).
 - `/saas` — Panel de plataforma (`platform_admin`: métricas globales, alta y pausa de restaurantes).
 
 ---
@@ -46,7 +46,7 @@ Plataforma SaaS multi-restaurante para menú digital, pedidos por QR en mesa, op
 ## Puesta en marcha local
 
 1. **Variables de entorno:** copia `.env.example` a `.env` y ajusta tus credenciales locales de PostgreSQL y secretos JWT (nunca subas `.env` al repositorio).
-2. **Base de datos:** crea la base `saas_restaurants` y ejecuta las migraciones en orden (`migrations/001_*.sql` a `migrations/010_*.sql`).
+2. **Base de datos:** crea la base `saas_restaurants` y ejecuta todas las migraciones en orden (`migrations/001_*.sql` a `migrations/011_*.sql`).
 3. **Dependencias:**
    ```bash
    npm install

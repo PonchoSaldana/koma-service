@@ -3,6 +3,12 @@
 **Fecha:** 15 de diciembre de 2026  
 **Propósito:** Registrar todos los cambios realizados para permitir continuidad al reabrir OpenCode.
 
+## Administración editable del catálogo (16 de diciembre de 2026)
+
+- El panel `/admin` permite editar nombre, descripción, precio, tasa de impuesto, categoría e imagen de un platillo.
+- Agregada eliminación mediante archivado (`products.is_active`), para retirarlo del menú sin perder snapshots históricos de pedidos y costos. La disponibilidad (`is_available`) sigue siendo independiente.
+- Nueva migración `011_product_archiving.sql`; la operación está limitada al tenant autenticado y a `restaurant_owner` / `restaurant_admin`.
+
 ---
 
 ## Cambios en documentos de planeación (`docs/`)

@@ -208,7 +208,7 @@ export async function createOrder(
                ORDER BY c.effective_from DESC
                LIMIT 1) AS current_cost
        FROM products p
-       WHERE p.id = $1 AND p.restaurant_id = $2`,
+       WHERE p.id = $1 AND p.restaurant_id = $2 AND p.is_active = TRUE`,
       [item.product_id, ctx]
     );
     if (prodRes.rows.length === 0) {

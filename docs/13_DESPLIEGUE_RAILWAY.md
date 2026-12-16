@@ -31,7 +31,7 @@ No conectes la API con el usuario administrador de PostgreSQL: un rol con privil
    $env:MIGRATION_DATABASE_URL = "<URL administrativa temporal de Railway>"
    ```
 
-2. Revisa la URL y permisos en la consola antes de modificar la base. Ejecuta las diez migraciones, en orden, una sola vez sobre una base vacía:
+2. Revisa la URL y permisos en la consola antes de modificar la base. Ejecuta las once migraciones, en orden, una sola vez sobre una base vacía:
 
    ```powershell
    Get-ChildItem migrations\*.sql | Sort-Object Name | ForEach-Object {
@@ -40,7 +40,7 @@ No conectes la API con el usuario administrador de PostgreSQL: un rol con privil
    }
    ```
 
-   La migración 003 crea `saas_app` y `saas_migrator`, cambia propietarios y establece las políticas. Si Railway rechaza `CREATE ROLE` o los cambios de propietario, detén el proceso: no continúes conectando la API como administrador para sortearlo. Confirma primero los privilegios disponibles para esa base.
+   La migración 003 crea `saas_app` y `saas_migrator`, cambia propietarios y establece las políticas. La migración 011 agrega el archivado de productos del catálogo. Si Railway rechaza `CREATE ROLE` o los cambios de propietario, detén el proceso: no continúes conectando la API como administrador para sortearlo. Confirma primero los privilegios disponibles para esa base.
 
 3. Asigna una contraseña aleatoria nueva a `saas_app`. Desde `psql` conectado como administrador, usa el comando interactivo `\password saas_app`; luego guarda ese mismo valor como `DB_PASSWORD` del servicio Koma. No reutilices la contraseña de ejemplo del SQL.
 4. Comprueba en una conexión de aplicación que `current_user` sea `saas_app`, que `rolbypassrls` sea falso y que las tablas tenant tengan RLS y FORCE RLS activados. No se ha probado todavía esta base Railway.

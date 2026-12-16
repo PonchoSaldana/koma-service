@@ -236,6 +236,7 @@ erDiagram
 - price (decimal)
 - tax_rate (decimal, default del restaurante)
 - is_available (boolean)
+- is_active (boolean; FALSE archiva del menú sin borrar historial)
 - image_url
 - sort_order
 - created_at, updated_at

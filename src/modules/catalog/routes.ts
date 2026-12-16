@@ -13,6 +13,7 @@ import { emitTenantEvent } from '../../shared/realtime/sse';
 import {
   createCategory,
   createProduct,
+  archiveProduct,
   listCategories,
   listProducts,
   recordProductCost,
@@ -265,6 +266,25 @@ catalogRouter.patch(
         updateProduct(client, productId, parsed.data)
       );
       res.status(200).json({ product });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+catalogRouter.delete(
+  '/api/admin/products/:id',
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const staff = req.staffContext!;
+      const productId = parseUuid(req.params.id, 'product_id');
+      await runWithRestaurant(staff.restaurant_id, (client) => archiveProduct(client, productId));
+      emitTenantEvent(staff.restaurant_id, 'product.availability_changed', {
+        product_id: productId,
+        is_available: false,
+      });
+      res.status(204).send();
     } catch (error) {
       next(error);
     }

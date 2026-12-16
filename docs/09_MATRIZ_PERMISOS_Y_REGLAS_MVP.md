@@ -70,6 +70,7 @@ Un trabajador puede tener **una sola membresía activa por restaurante** en el M
 9. **Impuestos incluidos por defecto:** los precios muestran impuestos incluidos. Cada restaurante configura su tratamiento de impuestos (`restaurant_settings.tax_included_in_prices`, `default_tax_rate`).
 10. **Cambios de precio o disponibilidad no modifican pedidos ni cuentas históricas.** Solo afectan a pedidos nuevos.
 11. **Producto no disponible:** no puede agregarse a un carrito nuevo. Si se agota durante la preparación, se anula el artículo o el pedido con auditoría.
+12. **Eliminar un producto lo archiva del catálogo.** Deja de aparecer a clientes y personal, pero se conservan sus snapshots históricos de pedidos, cuentas y costos.
 
 ### 3.3 Cuentas y pagos
 

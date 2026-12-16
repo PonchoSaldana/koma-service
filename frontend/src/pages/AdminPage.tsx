@@ -14,6 +14,7 @@ import {
   QrCode,
   ImagePlus,
   X,
+  Pencil,
 } from 'lucide-react';
 import { StaffShell } from '../components/StaffShell';
 import { ActionModal } from '../components/ActionModal';
@@ -30,7 +31,9 @@ interface Product {
   id: string;
   category_id: string | null;
   name: string;
+  description: string | null;
   price: number;
+  tax_rate: number;
   is_available: boolean;
   image_url: string | null;
 }
@@ -103,11 +106,15 @@ export function AdminPage() {
   // Form states
   const [catName, setCatName] = useState('');
   const [prodName, setProdName] = useState('');
+  const [prodDescription, setProdDescription] = useState('');
   const [prodPrice, setProdPrice] = useState('');
+  const [prodTaxRate, setProdTaxRate] = useState('0.16');
   const [prodCatId, setProdCatId] = useState('');
   const [prodImageUrl, setProdImageUrl] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
 
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [deleteProductTarget, setDeleteProductTarget] = useState<Product | null>(null);
   const [costModalProduct, setCostModalProduct] = useState<Product | null>(null);
   const [deleteTableTarget, setDeleteTableTarget] = useState<TableRow | null>(null);
 
@@ -285,22 +292,66 @@ export function AdminPage() {
   const handleCreateProduct = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      await apiRequest('/api/admin/products', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: prodName,
-          price: parseFloat(prodPrice),
-          category_id: prodCatId || null,
-          image_url: prodImageUrl || null,
-        }),
-      });
+      await apiRequest(
+        editingProduct ? `/api/admin/products/${editingProduct.id}` : '/api/admin/products',
+        {
+          method: editingProduct ? 'PATCH' : 'POST',
+          body: JSON.stringify({
+            name: prodName,
+            description: prodDescription.trim() || null,
+            price: parseFloat(prodPrice),
+            tax_rate: parseFloat(prodTaxRate),
+            category_id: prodCatId || null,
+            image_url: prodImageUrl || null,
+          }),
+        }
+      );
+      const wasEditing = Boolean(editingProduct);
+      setEditingProduct(null);
       setProdName('');
+      setProdDescription('');
       setProdPrice('');
+      setProdTaxRate('0.16');
+      setProdCatId('');
       setProdImageUrl(null);
       await loadMenu();
-      notify('Producto agregado al menú.');
+      notify(wasEditing ? 'Cambios del platillo guardados.' : 'Platillo agregado al menú.');
     } catch (err) {
-      notify(err instanceof ApiError ? err.message : 'Error al crear producto.');
+      notify(err instanceof ApiError ? err.message : 'No se pudo guardar el platillo.');
+    }
+  };
+
+  const startEditingProduct = (product: Product) => {
+    setEditingProduct(product);
+    setProdName(product.name);
+    setProdDescription(product.description || '');
+    setProdPrice(String(product.price));
+    setProdTaxRate(String(product.tax_rate));
+    setProdCatId(product.category_id || '');
+    setProdImageUrl(product.image_url);
+    document.getElementById('product-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const cancelProductEdit = () => {
+    setEditingProduct(null);
+    setProdName('');
+    setProdDescription('');
+    setProdPrice('');
+    setProdTaxRate('0.16');
+    setProdCatId('');
+    setProdImageUrl(null);
+  };
+
+  const confirmDeleteProduct = async () => {
+    if (!deleteProductTarget) return;
+    try {
+      await apiRequest(`/api/admin/products/${deleteProductTarget.id}`, { method: 'DELETE' });
+      if (editingProduct?.id === deleteProductTarget.id) cancelProductEdit();
+      setDeleteProductTarget(null);
+      await loadMenu();
+      notify('Platillo eliminado del menú. El historial de pedidos se conserva.');
+    } catch (err) {
+      notify(err instanceof ApiError ? err.message : 'No se pudo eliminar el platillo.');
     }
   };
 
@@ -506,8 +557,15 @@ export function AdminPage() {
                 </button>
               </form>
 
-              <form onSubmit={handleCreateProduct} className="koma-card rounded-3xl p-5 space-y-3">
-                <h2 className="font-display text-base font-bold">Nuevo producto</h2>
+              <form id="product-form" onSubmit={handleCreateProduct} className="koma-card scroll-mt-24 space-y-3 rounded-3xl p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-base font-bold">{editingProduct ? 'Editar platillo' : 'Nuevo platillo'}</h2>
+                  {editingProduct && (
+                    <button type="button" onClick={cancelProductEdit} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[#52525B] hover:bg-[#F9F8F6]">
+                      <X className="h-4 w-4" /> Cancelar
+                    </button>
+                  )}
+                </div>
                 <input
                   required
                   value={prodName}
@@ -515,15 +573,40 @@ export function AdminPage() {
                   placeholder="Nombre del platillo"
                   className="w-full min-h-[42px] rounded-xl border border-[#E5E3DF] px-3 text-sm"
                 />
+                <textarea
+                  value={prodDescription}
+                  onChange={(e) => setProdDescription(e.target.value)}
+                  placeholder="Descripción (opcional)"
+                  rows={3}
+                  maxLength={1000}
+                  className="w-full resize-y rounded-xl border border-[#E5E3DF] px-3 py-2.5 text-sm"
+                />
                 <input
                   required
                   type="number"
                   step="0.01"
+                  min="0"
                   value={prodPrice}
                   onChange={(e) => setProdPrice(e.target.value)}
                   placeholder="Precio (con IVA)"
                   className="w-full min-h-[42px] rounded-xl border border-[#E5E3DF] px-3 text-sm"
                 />
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-[#52525B]" htmlFor="product-tax-rate">
+                    Tasa de impuesto (0.16 = 16%)
+                  </label>
+                  <input
+                    id="product-tax-rate"
+                    required
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="1"
+                    value={prodTaxRate}
+                    onChange={(e) => setProdTaxRate(e.target.value)}
+                    className="w-full min-h-[42px] rounded-xl border border-[#E5E3DF] px-3 text-sm"
+                  />
+                </div>
                 <select
                   value={prodCatId}
                   onChange={(e) => setProdCatId(e.target.value)}
@@ -575,9 +658,11 @@ export function AdminPage() {
 
                 <button
                   type="submit"
-                  className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#E85D2A] hover:bg-[#C94A1C] text-white text-xs font-semibold cursor-pointer"
+                  disabled={uploadingImage}
+                  className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#E85D2A] text-xs font-semibold text-white transition-colors hover:bg-[#C94A1C] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <Plus className="h-4 w-4" /> Agregar producto
+                  {editingProduct ? <Pencil className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                  {editingProduct ? 'Guardar cambios' : 'Agregar platillo'}
                 </button>
               </form>
             </div>
@@ -588,8 +673,8 @@ export function AdminPage() {
                 {products.map((p) => {
                   const thumb = sanitizeUrl(p.image_url);
                   return (
-                  <div key={p.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
+                  <div key={p.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex min-w-0 items-center gap-3">
                       {thumb && (
                         <img
                           src={thumb}
@@ -597,12 +682,21 @@ export function AdminPage() {
                           className="h-11 w-11 rounded-xl object-cover border border-[#E5E4E0]"
                         />
                       )}
-                      <div>
-                        <p className="font-semibold text-sm">{p.name}</p>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">{p.name}</p>
                         <p className="text-xs text-[#52525B]">{formatCurrency(p.price)}</p>
+                        {p.description && <p className="mt-1 line-clamp-2 text-xs text-[#71717A]">{p.description}</p>}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => startEditingProduct(p)}
+                        aria-label={`Editar ${p.name}`}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#E5E4E0] px-3 text-xs font-semibold transition-colors hover:bg-[#F9F8F6]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> Editar
+                      </button>
                       <button
                         type="button"
                         onClick={() => setCostModalProduct(p)}
@@ -620,6 +714,14 @@ export function AdminPage() {
                         }`}
                       >
                         {p.is_available ? 'Disponible' : 'Agotado'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteProductTarget(p)}
+                        aria-label={`Eliminar ${p.name}`}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#FECACA] text-[#DC2626] transition-colors hover:bg-[#FEF2F2]"
+                      >
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
                   </div>
@@ -1032,6 +1134,16 @@ export function AdminPage() {
           </form>
         )}
       </div>
+      <ActionModal
+        open={Boolean(deleteProductTarget)}
+        title="Eliminar platillo"
+        description={`¿Quieres quitar "${deleteProductTarget?.name || ''}" del menú? No aparecerá a los clientes y sus pedidos e importes históricos se conservarán.`}
+        confirmLabel="Sí, eliminar"
+        tone="danger"
+        onConfirm={confirmDeleteProduct}
+        onCancel={() => setDeleteProductTarget(null)}
+      />
+
       <ActionModal
         open={Boolean(deleteTableTarget)}
         title="Borrar mesa"
