@@ -1,15 +1,18 @@
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LogOut, Utensils, ChefHat, LayoutDashboard, Shield } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { KomaLogo } from './KomaLogo';
+import { ActionModal } from './ActionModal';
 
 export function StaffShell({ children }: { children: ReactNode }) {
   const { user, restaurant, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
 
-  const handleLogout = async () => {
+  const handleConfirmLogout = async () => {
+    setConfirmLogoutOpen(false);
     await logout();
     navigate('/login');
   };
@@ -70,7 +73,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
 
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={() => setConfirmLogoutOpen(true)}
               className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-[#52525B] hover:bg-[#DC2626]/10 hover:text-[#DC2626] cursor-pointer transition-colors"
             >
               <LogOut className="h-3.5 w-3.5" />
@@ -81,6 +84,17 @@ export function StaffShell({ children }: { children: ReactNode }) {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">{children}</main>
+
+      <ActionModal
+        open={confirmLogoutOpen}
+        title="¿Cerrar sesión?"
+        description="Saldrás de tu cuenta actual en Koma y tendrás que volver a iniciar sesión para acceder al panel."
+        confirmLabel="Sí, cerrar sesión"
+        cancelLabel="Cancelar"
+        tone="danger"
+        onConfirm={handleConfirmLogout}
+        onCancel={() => setConfirmLogoutOpen(false)}
+      />
     </div>
   );
 }

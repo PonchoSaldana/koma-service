@@ -279,3 +279,17 @@
 ## Verificación en disco
 
 Todos los archivos listados en esta bitácora fueron creados o modificados y guardados en `/home/alfonso/plan_saas_restaurantes/`. La compilación TypeScript pasó sin errores. No se declaró ninguna tarea como terminada sin pruebas reales contra PostgreSQL.
+
+
+## Plan único \$799 MXN, Reportes exportables, Modal de salida y AWS Amplify (15 de diciembre de 2026)
+
+1. **Plan único (`migrations/010_single_plan_799.sql`, `LandingPage.tsx`):**
+   - Consolidación a un único plan mensual de **\$799 MXN / mes** y reubicación de la sección de precios inmediatamente debajo del Hero en `LandingPage.tsx`.
+2. **Modales personalizados y UX (`ActionModal.tsx`, `StaffShell.tsx`, `AdminPage.tsx`, `ClientMenuPage.tsx`):**
+   - Reemplazo de alertas nativas del navegador por `ActionModal` y confirmación explícita al cerrar sesión desde `StaffShell.tsx`.
+   - Carga opcional de imagen en productos del menú (`AdminPage.tsx`) y descarga de recibo en PDF desde la vista del comensal (`ClientMenuPage.tsx`).
+3. **Reportes y exportación (`src/modules/reports/repository.ts`, `AdminPage.tsx`):**
+   - Pestaña renombrada a **Reportes** con filtro por rango de fechas, tabla **Registro de ventas** (`sales_records`) y exportación en **CSV** y **PDF** (`jsPDF`), retirando la bitácora de auditoría de la vista principal.
+4. **Despliegue y seguridad (`amplify.yml`, `frontend/src/lib/api.ts`):**
+   - Agregado `amplify.yml` con `appRoot: frontend` y cabeceras HTTP de seguridad, más soporte opcional de `VITE_API_BASE_URL` en `apiRequest`.
+   - Auditoría `web-security-guard` aprobada (0 `console.*`, 0 `localStorage`/`sessionStorage`, consultas SQL parametrizadas, `helmet`, `cors` estricto y `rateLimit`).

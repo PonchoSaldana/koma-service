@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+
 export class ApiError extends Error {
   public readonly status: number;
 
@@ -16,6 +18,9 @@ const GENERIC_ERROR_BY_STATUS: Record<number, string> = {
   429: 'Demasiadas solicitudes. Espera un momento antes de intentar de nuevo.',
 };
 
+const API_BASE_URL =
+  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') || '';
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {}
@@ -25,7 +30,9 @@ export async function apiRequest<T>(
     headers.set('Content-Type', 'application/json');
   }
 
-  const res = await fetch(path, {
+  const targetUrl = path.startsWith('http') ? path : `${API_BASE_URL}${path}`;
+
+  const res = await fetch(targetUrl, {
     ...options,
     headers,
     credentials: 'include',
