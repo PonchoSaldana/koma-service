@@ -16,7 +16,7 @@ Este documento define el modelo de dominio corregido y el ERD. Se prepara para *
 - Snapshots de nombre, precio e impuestos en `order_items` y `bill_items` para que cambios de catálogo no alteren ventas históricas.
 - Costos históricos en `product_cost_history` para utilidad estimada sin alterar el pasado.
 - Propinas opcionales registradas en `payments.tip_amount` / `tip_percentage`, separadas del consumo.
-- Pedidos requieren aprobación del mesero antes de pasar a cocina (`orders.approved_by`, `approved_at`).
+- Pedidos QR y de sala llegan directamente a la cola de cocina como pendientes de aceptación.
 - Cancelaciones auditadas con `orders.cancelled_by`, `cancelled_at`, `cancellation_reason`.
 - Tokens de acceso de sesión se revocan al cerrar la cuenta; el QR permanente de la mesa no se invalida (D13).
 
@@ -199,6 +199,7 @@ erDiagram
 - id (PK)
 - restaurant_id (FK)
 - session_id (FK)
+- service_type (`dine_in` o `takeaway`; modalidad elegida para el pedido)
 - waiter_id (nullable, FK users, quién tomó el pedido)
 - approved_by (nullable, FK users, quién aprobó el pedido)
 - approved_at (nullable, timestamp de aprobación)

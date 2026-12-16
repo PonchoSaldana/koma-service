@@ -7,6 +7,7 @@ import { formatTimeAgo, ORDER_STATUS_LABEL } from '../lib/format';
 interface KitchenOrder {
   id: string;
   folio: string;
+  service_type: 'dine_in' | 'takeaway';
   status: 'pending' | 'accepted' | 'in_preparing' | 'ready';
   notes: string | null;
   created_at: string;
@@ -118,6 +119,10 @@ export function KitchenPage() {
                       {formatTimeAgo(order.created_at)}
                     </span>
                   </div>
+
+                  <span className="inline-flex rounded-full bg-[#F3F2F0] px-2.5 py-1 text-[11px] font-semibold text-[#52525B]">
+                    {order.service_type === 'takeaway' ? 'PARA LLEVAR' : 'COMER AQUÍ'}
+                  </span>
 
                   <span
                     className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${

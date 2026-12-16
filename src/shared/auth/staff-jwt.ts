@@ -31,7 +31,7 @@ export function generateStaffToken(
   options: StaffTokenOptions = {}
 ): string {
   return jwt.sign(payload, getJwtSecret(), {
-    expiresIn: (options.expiresIn || process.env.JWT_ACCESS_EXPIRES_IN || '15m') as jwt.SignOptions['expiresIn'],
+    expiresIn: (options.expiresIn || '12h') as jwt.SignOptions['expiresIn'],
     issuer: 'saas-restaurantes',
     audience: 'saas-restaurantes-staff',
   });

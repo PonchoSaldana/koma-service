@@ -45,6 +45,7 @@ interface ClientOrder {
   id: string;
   folio: string;
   status: string;
+  service_type: 'dine_in' | 'takeaway';
   total_amount: number;
   notes: string | null;
   created_at: string;
@@ -109,6 +110,8 @@ export function ClientMenuPage() {
 
   const [orders, setOrders] = useState<ClientOrder[]>([]);
   const [editingOrder, setEditingOrder] = useState<ClientOrder | null>(null);
+  const [editProductSearch, setEditProductSearch] = useState('');
+  const [serviceType, setServiceType] = useState<'dine_in' | 'takeaway'>('dine_in');
   const [bill, setBill] = useState<ClientBill | null>(null);
   const [billMeta, setBillMeta] = useState<{
     restaurant_name: string;
@@ -272,11 +275,13 @@ export function ClientMenuPage() {
         method: editingOrder ? 'PATCH' : 'POST',
         body: JSON.stringify({
           items: cartItems.map((i) => ({ product_id: i.product.id, quantity: i.qty })),
+          service_type: serviceType,
           notes: orderNotes.trim() || undefined,
         }),
       });
       setCart({});
       setOrderNotes('');
+      setServiceType('dine_in');
       const wasEditing = Boolean(editingOrder);
       setEditingOrder(null);
       setCartOpen(false);
@@ -292,6 +297,8 @@ export function ClientMenuPage() {
 
   const startEditingOrder = (order: ClientOrder) => {
     setEditingOrder(order);
+    setEditProductSearch('');
+    setServiceType(order.service_type || 'dine_in');
     setCart(Object.fromEntries((order.items || []).filter((item) => item.product_id).map((item) => [item.product_id as string, item.quantity])));
     setOrderNotes(order.notes || '');
     setTab('menu');
@@ -302,8 +309,10 @@ export function ClientMenuPage() {
     setCartOpen(false);
     if (editingOrder) {
       setEditingOrder(null);
+      setEditProductSearch('');
       setCart({});
       setOrderNotes('');
+      setServiceType('dine_in');
     }
   };
 
@@ -490,7 +499,7 @@ export function ClientMenuPage() {
               <h1 className="mt-1 font-display text-2xl font-bold tracking-tight sm:text-3xl">¿Qué se te antoja?</h1>
               <p className="mt-1 text-sm text-[#71717A]">Elige tus platillos y envía tu pedido cuando estés listo.</p>
             </div>
-            <div className="relative">
+            <div className="relative mb-4">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5A5D62]" />
               <input
                 type="search"
@@ -503,7 +512,9 @@ export function ClientMenuPage() {
             </div>
 
             {categories.length > 0 && (
-              <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+              <section aria-label="Filtrar por categoría" className="mb-5">
+                <p className="mb-2 px-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">Categorías</p>
+                <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
                 <button
                   type="button"
                   onClick={() => setSelectedCategory('all')}
@@ -529,7 +540,8 @@ export function ClientMenuPage() {
                     {cat.label}
                   </button>
                 ))}
-              </div>
+                </div>
+              </section>
             )}
 
             {filteredProducts.length === 0 ? (
@@ -611,6 +623,10 @@ export function ClientMenuPage() {
                       <p className="font-display text-sm font-bold">{order.folio}</p>
                       <p className="text-xs text-[#5A5D62]">{formatTimeAgo(order.created_at)}</p>
                     </div>
+                    <div className="flex flex-col items-end gap-1.5">
+                    <span className="rounded-full bg-[#F3F2F0] px-2.5 py-1 text-[11px] font-semibold text-[#52525B]">
+                      {order.service_type === 'takeaway' ? 'Para llevar' : 'Comer aquí'}
+                    </span>
                     <span
                       className={`rounded-full px-3 py-1 text-xs font-semibold ${
                         order.status === 'ready' || order.status === 'delivered'
@@ -624,6 +640,7 @@ export function ClientMenuPage() {
                     >
                       {ORDER_STATUS_LABEL[order.status] || order.status}
                     </span>
+                    </div>
                   </div>
                   {order.items && order.items.length > 0 && (
                     <ul className="border-t border-[#E5E3DF] pt-2 space-y-1 text-xs text-[#5A5D62]">
@@ -736,7 +753,7 @@ export function ClientMenuPage() {
       {/* Cart Drawer */}
       {cartOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-end justify-center">
-          <div className="w-full max-w-lg rounded-t-3xl bg-white p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+          <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5 sm:rounded-3xl">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="font-display text-lg font-bold">{editingOrder ? 'Editar pedido' : 'Tu pedido'}</h2>
@@ -753,15 +770,78 @@ export function ClientMenuPage() {
             </div>
 
             <div className="space-y-2.5">
-              {cartItems.map(({ product, qty }) => (
-                <div key={product.id} className="flex items-center justify-between text-sm">
-                  <span>
-                    {qty}× {product.name}
-                  </span>
-                  <span className="font-semibold">{formatCurrency(Number(product.price) * qty)}</span>
+              <fieldset>
+                <legend className="mb-2 text-xs font-semibold text-[#52525B]">¿Dónde vas a consumir?</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {([
+                    { value: 'dine_in', label: 'Comer aquí', icon: UtensilsCrossed },
+                    { value: 'takeaway', label: 'Para llevar', icon: ShoppingBag },
+                  ] as const).map((option) => {
+                    const Icon = option.icon;
+                    return (
+                      <button key={option.value} type="button" aria-pressed={serviceType === option.value} onClick={() => setServiceType(option.value)} className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-semibold transition-colors ${serviceType === option.value ? 'border-[#E85D2A] bg-[#FFF3EE] text-[#C94A1C]' : 'border-[#E5E4E0] bg-white text-[#52525B]'}`}>
+                        <Icon className="h-4 w-4" /> {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              {editingOrder ? (
+                <div className="space-y-3">
+                  <div>
+                    <h3 className="text-sm font-bold">Productos del pedido</h3>
+                    <p className="mt-0.5 text-xs text-[#71717A]">Ajusta cantidades o quita productos antes de que cocina lo acepte.</p>
+                  </div>
+                  {cartItems.length === 0 ? (
+                    <p className="rounded-xl bg-[#FFF3EE] p-3 text-xs text-[#9A3412]">Agrega al menos un producto para guardar el pedido.</p>
+                  ) : cartItems.map(({ product, qty }) => (
+                    <div key={product.id} className="flex min-w-0 items-center gap-3 rounded-2xl border border-[#EAE7E3] p-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-2 text-sm font-semibold">{product.name}</p>
+                        <p className="mt-0.5 text-xs text-[#71717A]">{formatCurrency(Number(product.price) * qty)}</p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <button type="button" aria-label={`Quitar una unidad de ${product.name}`} onClick={() => adjustQty(product.id, -1)} className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E5E4E0] text-[#52525B] hover:bg-[#F9F8F6]"><Minus className="h-4 w-4" /></button>
+                        <span className="w-5 text-center text-sm font-bold">{qty}</span>
+                        <button type="button" aria-label={`Agregar una unidad de ${product.name}`} onClick={() => adjustQty(product.id, 1)} className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#E85D2A] text-white hover:bg-[#C94A1C]"><Plus className="h-4 w-4" /></button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : cartItems.map(({ product, qty }) => (
+                <div key={product.id} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="min-w-0">{qty}× {product.name}</span>
+                  <span className="shrink-0 font-semibold">{formatCurrency(Number(product.price) * qty)}</span>
                 </div>
               ))}
             </div>
+
+            {editingOrder && (
+              <section className="space-y-2.5 border-t border-[#E5E4E0] pt-4">
+                <div>
+                  <h3 className="text-sm font-bold">Agregar productos</h3>
+                  <p className="mt-0.5 text-xs text-[#71717A]">Busca y agrega platillos al mismo pedido.</p>
+                </div>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#71717A]" />
+                  <input id="edit-product-search" type="search" value={editProductSearch} onChange={(event) => setEditProductSearch(event.target.value)} placeholder="Buscar en el menú" className="min-h-11 w-full rounded-xl border border-[#E5E4E0] pl-9 pr-3 text-sm focus:border-[#E85D2A] focus:outline-none" />
+                </div>
+                <div className="max-h-52 space-y-2 overflow-y-auto overscroll-contain pr-1">
+                  {products.filter((product) => `${product.name} ${product.description || ''}`.toLowerCase().includes(editProductSearch.trim().toLowerCase())).map((product) => (
+                    <div key={product.id} className="flex min-w-0 items-center gap-3 rounded-xl bg-[#F9F8F6] px-3 py-2.5">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{product.name}</p>
+                        <p className="text-xs text-[#71717A]">{formatCurrency(product.price)}</p>
+                      </div>
+                      <button type="button" onClick={() => adjustQty(product.id, 1)} aria-label={`Agregar ${product.name} al pedido`} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E85D2A] text-white hover:bg-[#C94A1C]"><Plus className="h-4 w-4" /></button>
+                    </div>
+                  ))}
+                  {products.filter((product) => `${product.name} ${product.description || ''}`.toLowerCase().includes(editProductSearch.trim().toLowerCase())).length === 0 && (
+                    <p className="rounded-xl bg-[#F9F8F6] p-3 text-center text-xs text-[#71717A]">No encontramos productos con esa búsqueda.</p>
+                  )}
+                </div>
+              </section>
+            )}
 
             <div>
               <label htmlFor="orderNotes" className="block text-xs font-medium text-[#5A5D62] mb-1">
@@ -779,7 +859,7 @@ export function ClientMenuPage() {
 
             <button
               type="button"
-              disabled={submitting}
+              disabled={submitting || cartItems.length === 0}
               onClick={handleSubmitOrder}
               className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#E85D2A] text-white text-sm font-bold hover:bg-[#D24E1E] disabled:opacity-60 cursor-pointer"
             >

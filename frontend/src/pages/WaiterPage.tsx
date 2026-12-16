@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Check, X, Truck, CreditCard, Lock } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, X, Truck, CreditCard, Lock, Plus, Minus, Search } from 'lucide-react';
 import { StaffShell } from '../components/StaffShell';
 import { ActionModal } from '../components/ActionModal';
 import { apiRequest, ApiError } from '../lib/api';
@@ -18,6 +18,7 @@ interface StaffOrder {
   session_id: string;
   folio: string;
   status: string;
+  service_type: 'dine_in' | 'takeaway';
   total_amount: number;
   created_at: string;
   items?: Array<{ id: string; product_name: string; quantity: number }>;
@@ -32,24 +33,45 @@ interface BillDetail {
   amount_pending: number;
 }
 
+interface WaiterProduct {
+  id: string;
+  name: string;
+  price: number;
+  is_available: boolean;
+}
+
 export function WaiterPage() {
   const [tables, setTables] = useState<StaffTable[]>([]);
+  const [products, setProducts] = useState<WaiterProduct[]>([]);
   const [orders, setOrders] = useState<StaffOrder[]>([]);
   const [activeBill, setActiveBill] = useState<BillDetail | null>(null);
+  const [selectedTable, setSelectedTable] = useState<StaffTable | null>(null);
+  const [orderQuantities, setOrderQuantities] = useState<Record<string, number>>({});
+  const [orderNotes, setOrderNotes] = useState('');
+  const [serviceType, setServiceType] = useState<'dine_in' | 'takeaway'>('dine_in');
+  const [productSearch, setProductSearch] = useState('');
+  const [sendingOrder, setSendingOrder] = useState(false);
   const [payAmount, setPayAmount] = useState('');
   const [tipAmount, setTipAmount] = useState('0');
   const [payMethod, setPayMethod] = useState<'cash' | 'card' | 'transfer' | 'other'>('cash');
   const [cancelTargetId, setCancelTargetId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const activeBillIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    activeBillIdRef.current = activeBill?.id || null;
+  }, [activeBill?.id]);
 
   const loadAll = useCallback(async () => {
     try {
-      const [tRes, oRes] = await Promise.all([
+      const [tRes, oRes, pRes] = await Promise.all([
         apiRequest<{ tables: StaffTable[] }>('/api/staff/tables'),
         apiRequest<{ orders: StaffOrder[] }>('/api/staff/orders'),
+        apiRequest<{ products: WaiterProduct[] }>('/api/admin/products'),
       ]);
       setTables(tRes.tables);
       setOrders(oRes.orders);
+      setProducts(pRes.products);
     } catch (err) {
       setFeedback(err instanceof ApiError ? err.message : 'Error cargando operación.');
     }
@@ -61,11 +83,21 @@ export function WaiterPage() {
     const reload = () => {
       void loadAll();
     };
+    const reloadBill = () => {
+      reload();
+      const billId = activeBillIdRef.current;
+      if (billId) {
+        void apiRequest<{ bill: BillDetail }>(`/api/staff/bills/${billId}`)
+          .then(({ bill }) => setActiveBill(bill))
+          .catch(() => setFeedback('No se pudo actualizar la cuenta abierta.'));
+      }
+    };
     es.onopen = reload;
     es.addEventListener('order.created', reload);
     es.addEventListener('order.status_changed', reload);
     es.addEventListener('bill.requested', reload);
-    es.addEventListener('bill.status_changed', reload);
+    es.addEventListener('bill.status_changed', reloadBill);
+    es.addEventListener('order.updated', reload);
     es.addEventListener('table.session_changed', reload);
     return () => es.close();
   }, [loadAll]);
@@ -120,6 +152,53 @@ export function WaiterPage() {
     }
   };
 
+  const adjustOrderQty = (productId: string, delta: number) => {
+    setOrderQuantities((current) => {
+      const next = Math.max(0, (current[productId] || 0) + delta);
+      if (!next) {
+        const copy = { ...current };
+        delete copy[productId];
+        return copy;
+      }
+      return { ...current, [productId]: next };
+    });
+  };
+
+  const createWaiterOrder = async () => {
+    if (!selectedTable || sendingOrder) return;
+    const items = Object.entries(orderQuantities)
+      .filter(([, quantity]) => quantity > 0)
+      .map(([product_id, quantity]) => ({ product_id, quantity }));
+    if (!items.length) {
+      setFeedback('Agrega al menos un producto al pedido.');
+      return;
+    }
+    setSendingOrder(true);
+    try {
+      const { order } = await apiRequest<{ order: StaffOrder }>(`/api/staff/tables/${selectedTable.id}/orders`, {
+        method: 'POST',
+        body: JSON.stringify({ items, notes: orderNotes.trim() || undefined, service_type: serviceType }),
+      });
+      setSelectedTable(null);
+      setOrderQuantities({});
+      setOrderNotes('');
+      setServiceType('dine_in');
+      setProductSearch('');
+      setFeedback(`Pedido ${order.folio} enviado a cocina.`);
+      await loadAll();
+    } catch (err) {
+      setFeedback(err instanceof ApiError ? err.message : 'No se pudo enviar el pedido a cocina.');
+    } finally {
+      setSendingOrder(false);
+    }
+  };
+
+  const selectedOrderTotal = Object.entries(orderQuantities).reduce((sum, [productId, quantity]) => {
+    const product = products.find((item) => item.id === productId);
+    return sum + Number(product?.price || 0) * quantity;
+  }, 0);
+  const selectedOrderCount = Object.values(orderQuantities).reduce((sum, quantity) => sum + quantity, 0);
+
   const handleRecordPayment = async () => {
     if (!activeBill) return;
     const amount = parseFloat(payAmount);
@@ -170,7 +249,7 @@ export function WaiterPage() {
           <div>
             <h1 className="font-display text-2xl font-bold">Panel de mesero</h1>
             <p className="text-xs text-[#5A5D62]">
-              Aprobación de pedidos QR, entregas, mesas y cobros en caja
+              Pedidos de sala y QR, entregas, mesas y cobros en caja
             </p>
           </div>
           {feedback && (
@@ -208,6 +287,20 @@ export function WaiterPage() {
                     Ver cuenta / Cobrar
                   </button>
                 )}
+                <button
+                  type="button"
+                  disabled={t.status !== 'active'}
+                  onClick={() => {
+                    setSelectedTable(t);
+                    setOrderQuantities({});
+                    setOrderNotes('');
+                    setServiceType('dine_in');
+                    setProductSearch('');
+                  }}
+                  className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E85D2A]/30 bg-[#FFF3EE] text-[#C94A1C] text-xs font-semibold hover:bg-[#FFE7DC] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Plus className="h-4 w-4" /> Tomar pedido
+                </button>
               </div>
             ))}
           </div>
@@ -230,6 +323,9 @@ export function WaiterPage() {
                     <span className="font-display font-bold">{o.folio}</span>
                     <span className="text-xs text-[#5A5D62]">{formatTimeAgo(o.created_at)}</span>
                   </div>
+                  <span className="inline-flex rounded-full bg-[#F3F2F0] px-2.5 py-1 text-[11px] font-semibold text-[#52525B]">
+                    {o.service_type === 'takeaway' ? 'Para llevar' : 'Comer aquí'}
+                  </span>
                   <ul className="text-xs text-[#5A5D62] space-y-1">
                     {o.items?.map((i) => (
                       <li key={i.id}>
@@ -272,6 +368,7 @@ export function WaiterPage() {
                 <article key={o.id} className="koma-card rounded-2xl p-4 flex items-center justify-between">
                   <div>
                     <p className="font-display font-bold text-sm">{o.folio}</p>
+                    <p className="text-[11px] font-semibold text-[#71717A]">{o.service_type === 'takeaway' ? 'Para llevar' : 'Comer aquí'}</p>
                     <p className="text-xs text-[#5A5D62]">{ORDER_STATUS_LABEL[o.status]}</p>
                   </div>
                   <button
@@ -288,6 +385,77 @@ export function WaiterPage() {
           </section>
         </div>
       </div>
+
+      {/* Modal para crear un pedido desde sala */}
+      {selectedTable && (
+        <div role="dialog" aria-modal="true" aria-labelledby="waiter-order-title" className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4">
+          <div className="koma-card flex max-h-[94dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl bg-white sm:max-h-[88dvh] sm:rounded-3xl">
+            <div className="flex items-start justify-between gap-3 border-b border-[#E5E4E0] p-4 sm:p-5">
+              <div>
+                <h2 id="waiter-order-title" className="font-display text-lg font-bold">Nuevo pedido · {selectedTable.name}</h2>
+                <p className="mt-1 text-xs text-[#71717A]">Se enviará directamente a la cola de cocina.</p>
+              </div>
+              <button type="button" aria-label="Cerrar pedido" onClick={() => setSelectedTable(null)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl hover:bg-[#F3F2F0]">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#71717A]" />
+                <input value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Buscar platillo o bebida" aria-label="Buscar productos" className="min-h-11 w-full rounded-xl border border-[#E5E4E0] pl-9 pr-3 text-sm" />
+              </div>
+              <div className="space-y-2">
+                {products.filter((product) => product.is_available && product.name.toLowerCase().includes(productSearch.trim().toLowerCase())).map((product) => {
+                  const quantity = orderQuantities[product.id] || 0;
+                  return (
+                    <div key={product.id} className="flex min-w-0 items-center gap-3 rounded-2xl border border-[#EAE7E3] p-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold">{product.name}</p>
+                        <p className="mt-0.5 text-sm font-bold text-[#C94A1C]">{formatCurrency(product.price)}</p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {quantity > 0 && <>
+                          <button type="button" aria-label={`Quitar ${product.name}`} onClick={() => adjustOrderQty(product.id, -1)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5E4E0]"><Minus className="h-4 w-4" /></button>
+                          <span className="w-6 text-center text-sm font-bold">{quantity}</span>
+                        </>}
+                        <button type="button" aria-label={`Agregar ${product.name}`} onClick={() => adjustOrderQty(product.id, 1)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#E85D2A] text-white"><Plus className="h-4 w-4" /></button>
+                      </div>
+                    </div>
+                  );
+                })}
+                {products.filter((product) => product.is_available && product.name.toLowerCase().includes(productSearch.trim().toLowerCase())).length === 0 && (
+                  <p className="rounded-xl bg-[#F9F8F6] p-4 text-center text-sm text-[#71717A]">No hay productos disponibles con esa búsqueda.</p>
+                )}
+              </div>
+              <fieldset>
+                <legend className="mb-2 text-xs font-semibold text-[#52525B]">Modalidad del pedido</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {([
+                    { value: 'dine_in', label: 'Comer aquí' },
+                    { value: 'takeaway', label: 'Para llevar' },
+                  ] as const).map((option) => (
+                    <button key={option.value} type="button" aria-pressed={serviceType === option.value} onClick={() => setServiceType(option.value)} className={`min-h-11 rounded-xl border px-3 text-sm font-semibold ${serviceType === option.value ? 'border-[#E85D2A] bg-[#FFF3EE] text-[#C94A1C]' : 'border-[#E5E4E0] text-[#52525B]'}`}>
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+              <label className="block text-xs font-semibold text-[#52525B]">
+                Nota para cocina (opcional)
+                <textarea value={orderNotes} onChange={(event) => setOrderNotes(event.target.value)} maxLength={1000} rows={2} placeholder="Ej. Sin cebolla, salsa aparte" className="mt-1.5 w-full rounded-xl border border-[#E5E4E0] p-3 text-sm font-normal" />
+              </label>
+            </div>
+
+            <div className="border-t border-[#E5E4E0] bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5">
+                <button type="button" disabled={sendingOrder || selectedOrderCount === 0} onClick={() => void createWaiterOrder()} className="inline-flex min-h-12 w-full items-center justify-between rounded-2xl bg-[#E85D2A] px-4 text-sm font-bold text-white hover:bg-[#C94A1C] disabled:cursor-not-allowed disabled:opacity-50">
+                <span>{sendingOrder ? 'Enviando…' : 'Enviar a cocina'}</span>
+                <span>{formatCurrency(selectedOrderTotal)}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal Cobro */}
       {activeBill && (

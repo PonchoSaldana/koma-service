@@ -286,6 +286,21 @@
 
 Todos los archivos listados en esta bitácora fueron creados o modificados y guardados en `/home/alfonso/plan_saas_restaurantes/`. La compilación TypeScript pasó sin errores. No se declaró ninguna tarea como terminada sin pruebas reales contra PostgreSQL.
 
+## Pedidos de sala, sincronización de cuentas y sesión de personal (16 de diciembre de 2026)
+
+1. El panel de mesero permite seleccionar cualquiera de las mesas activas, capturar productos/cantidades/notas y enviar el pedido a cocina. La API valida la mesa en el tenant autenticado y abre una sesión si no existe una.
+2. Cocina recibe estos pedidos en la cola habitual y los acepta antes de iniciar preparación.
+3. Al crear un pedido QR o de sala, se sincronizan los artículos y el total de una cuenta previamente abierta para esa sesión. El mesero refresca su cuenta en vivo por SSE; pedidos de distintas sesiones no se mezclan.
+4. Los tokens del personal y la cookie `staff_token` duran 12 horas. Los device-tokens QR conservan un vencimiento independiente.
+5. Documentados los permisos y flujos en `docs/02_REQUERIMIENTOS_FUNCIONALES.md`, `docs/03_REGLAS_DE_NEGOCIO.md`, `docs/04_ROLES_Y_PERMISOS.md` y `docs/08_FLUJOS_NEGOCIO.md`.
+6. Verificación de compilación: `npm run build` (backend) y `frontend/npm run build`. No se ejecutaron pruebas de integración ni se desplegó.
+
+## Modalidad de servicio por pedido (16 de diciembre de 2026)
+
+1. `orders.service_type` distingue `dine_in` (comer aquí) y `takeaway` (para llevar); migración `013_order_service_type.sql` asigna `dine_in` a pedidos existentes.
+2. El cliente QR y el mesero eligen la modalidad en el formulario; cocina y seguimiento del mesero la muestran. Los pedidos pendientes del QR conservan esa opción al editarlos.
+3. Documentado en requerimientos, reglas, modelo de datos y flujo de pedido. La migración no se ejecutó.
+
 
 ## Plan único \$799 MXN, Reportes exportables, Modal de salida y AWS Amplify (15 de diciembre de 2026)
 

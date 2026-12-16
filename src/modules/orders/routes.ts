@@ -6,6 +6,8 @@ import { UnauthorizedError, ValidationError } from '../../shared/errors';
 import { parseUuid } from '../../shared/validation/uuid';
 import { emitTenantEvent, registerSseClient } from '../../shared/realtime/sse';
 import { isParticipantActive } from '../tables/participants/repository';
+import { openSession } from '../tables/sessions/repository';
+import { refreshBillForSessionIfExists } from '../bills/repository';
 import {
   approveOrder,
   cancelOrder,
@@ -19,6 +21,7 @@ import {
 } from './repository';
 
 const createOrderSchema = z.object({
+  service_type: z.enum(['dine_in', 'takeaway']).default('dine_in'),
   items: z
     .array(
       z.object({
@@ -88,18 +91,22 @@ ordersRouter.post(
       }
 
       const ctx = req.clientContext!;
-      const order = await runWithRestaurant(ctx.restaurant_id, async (client) => {
+      const result = await runWithRestaurant(ctx.restaurant_id, async (client) => {
         const active = await isParticipantActive(client, ctx.session_id, ctx.device_fingerprint);
         if (!active) {
           throw new UnauthorizedError('La sesión ha sido cerrada o el acceso fue revocado');
         }
 
-        return createOrder(client, {
+        const order = await createOrder(client, {
           session_id: ctx.session_id,
+          service_type: parsed.data.service_type,
           items: parsed.data.items,
           notes: parsed.data.notes,
         });
+        const bill = await refreshBillForSessionIfExists(client, ctx.session_id);
+        return { order, bill };
       });
+      const { order, bill } = result;
 
       emitTenantEvent(
         ctx.restaurant_id,
@@ -107,7 +114,49 @@ ordersRouter.post(
         { order_id: order.id, folio: order.folio, status: order.status, session_id: order.session_id },
         order.session_id
       );
+      if (bill) emitTenantEvent(ctx.restaurant_id, 'bill.status_changed', {
+        bill_id: bill.id, status: bill.status, total_amount: bill.total_amount,
+        amount_paid: bill.amount_paid, amount_pending: bill.amount_pending,
+      }, ctx.session_id);
 
+      res.status(201).json({ order });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+ordersRouter.post(
+  '/api/staff/tables/:tableId/orders',
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin', 'waiter']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = createOrderSchema.safeParse(req.body);
+      if (!parsed.success) throw new ValidationError('Datos del pedido inválidos');
+      const staff = req.staffContext!;
+      const tableId = parseUuid(req.params.tableId, 'table_id');
+      const result = await runWithRestaurant(staff.restaurant_id, async (client) => {
+        const session = await openSession(client, { table_id: tableId });
+        const order = await createOrder(client, {
+          session_id: session.id,
+          service_type: parsed.data.service_type,
+          items: parsed.data.items,
+          notes: parsed.data.notes,
+          waiter_id: staff.user_id,
+          actor_user_id: staff.user_id,
+        });
+        const bill = await refreshBillForSessionIfExists(client, session.id);
+        return { order, bill };
+      });
+      const { order, bill } = result;
+      emitTenantEvent(staff.restaurant_id, 'order.created', {
+        order_id: order.id, folio: order.folio, status: order.status,
+        session_id: order.session_id, created_by_waiter: true,
+      }, order.session_id);
+      if (bill) emitTenantEvent(staff.restaurant_id, 'bill.status_changed', {
+        bill_id: bill.id, status: bill.status, total_amount: bill.total_amount,
+        amount_paid: bill.amount_paid, amount_pending: bill.amount_pending,
+      }, order.session_id);
       res.status(201).json({ order });
     } catch (error) {
       next(error);

@@ -32,6 +32,7 @@ export interface Order {
   id: string;
   restaurant_id: string;
   session_id: string;
+  service_type: 'dine_in' | 'takeaway';
   waiter_id: string | null;
   approved_by: string | null;
   approved_at: Date | null;
@@ -58,6 +59,7 @@ export interface CreateOrderItemInput {
 
 export interface CreateOrderInput {
   session_id: string;
+  service_type?: 'dine_in' | 'takeaway';
   items: CreateOrderItemInput[];
   notes?: string;
   waiter_id?: string | null;
@@ -260,16 +262,17 @@ export async function createOrder(
   const folio = generateFolio();
   const orderRes = await client.query(
     `INSERT INTO orders (
-       restaurant_id, session_id, waiter_id, status, folio,
+       restaurant_id, session_id, service_type, waiter_id, status, folio,
        subtotal, tax_total, discount_total, total_amount, notes
      )
-     VALUES ($1, $2, $3, 'pending', $4, $5, $6, 0, $7, $8)
-     RETURNING id, restaurant_id, session_id, waiter_id, approved_by, approved_at,
+     VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, 0, $8, $9)
+     RETURNING id, restaurant_id, session_id, service_type, waiter_id, approved_by, approved_at,
                cancelled_by, cancelled_at, cancellation_reason, status, folio,
                subtotal, tax_total, discount_total, total_amount, notes, created_at, updated_at`,
     [
       ctx,
       input.session_id,
+      input.service_type ?? 'dine_in',
       input.waiter_id ?? null,
       folio,
       orderSubtotal,
@@ -324,7 +327,7 @@ export async function updatePendingClientOrder(
   client: PoolClient,
   orderId: string,
   sessionId: string,
-  input: { items: CreateOrderItemInput[]; notes?: string }
+  input: { items: CreateOrderItemInput[]; notes?: string; service_type?: 'dine_in' | 'takeaway' }
 ): Promise<Order> {
   const ctx = await requireCtx(client);
   const orderRes = await client.query(
@@ -394,9 +397,9 @@ export async function updatePendingClientOrder(
     );
   }
   await client.query(
-    `UPDATE orders SET subtotal = $1, tax_total = $2, total_amount = $3, notes = $4, updated_at = NOW()
-     WHERE id = $5 AND restaurant_id = $6 AND status = 'pending'`,
-    [subtotal, taxTotal, total, input.notes ?? null, orderId, ctx]
+    `UPDATE orders SET subtotal = $1, tax_total = $2, total_amount = $3, notes = $4, service_type = $5, updated_at = NOW()
+     WHERE id = $6 AND restaurant_id = $7 AND status = 'pending'`,
+    [subtotal, taxTotal, total, input.notes ?? null, input.service_type ?? 'dine_in', orderId, ctx]
   );
   await recalculateSessionTotals(client, ctx, sessionId);
   await writeAudit(client, ctx, null, 'order_edited_before_acceptance', orderId, null, {
@@ -408,7 +411,7 @@ export async function updatePendingClientOrder(
 export async function getOrderById(client: PoolClient, orderId: string): Promise<Order> {
   const ctx = await requireCtx(client);
   const res = await client.query(
-    `SELECT id, restaurant_id, session_id, waiter_id, approved_by, approved_at,
+    `SELECT id, restaurant_id, session_id, service_type, waiter_id, approved_by, approved_at,
             cancelled_by, cancelled_at, cancellation_reason, status, folio,
             subtotal, tax_total, discount_total, total_amount, notes, created_at, updated_at
      FROM orders
@@ -461,7 +464,7 @@ async function attachItems(client: PoolClient, orders: Order[]): Promise<Order[]
 export async function listOrdersBySession(client: PoolClient, sessionId: string): Promise<Order[]> {
   const ctx = await requireCtx(client);
   const res = await client.query(
-    `SELECT id, restaurant_id, session_id, waiter_id, approved_by, approved_at,
+    `SELECT id, restaurant_id, session_id, service_type, waiter_id, approved_by, approved_at,
             cancelled_by, cancelled_at, cancellation_reason, status, folio,
             subtotal, tax_total, discount_total, total_amount, notes, created_at, updated_at
      FROM orders
@@ -491,7 +494,7 @@ export async function listOrdersForStaff(
   }
 
   const res = await client.query(
-    `SELECT id, restaurant_id, session_id, waiter_id, approved_by, approved_at,
+    `SELECT id, restaurant_id, session_id, service_type, waiter_id, approved_by, approved_at,
             cancelled_by, cancelled_at, cancellation_reason, status, folio,
             subtotal, tax_total, discount_total, total_amount, notes, created_at, updated_at
      FROM orders
@@ -531,7 +534,7 @@ export async function approveOrder(
          approved_at = NOW(),
          updated_at = NOW()
      WHERE id = $2 AND restaurant_id = $3
-     RETURNING id, restaurant_id, session_id, waiter_id, approved_by, approved_at,
+     RETURNING id, restaurant_id, session_id, service_type, waiter_id, approved_by, approved_at,
                cancelled_by, cancelled_at, cancellation_reason, status, folio,
                subtotal, tax_total, discount_total, total_amount, notes, created_at, updated_at`,
     [approvedBy, orderId, ctx]
@@ -578,7 +581,7 @@ export async function transitionOrderStatus(
     `UPDATE orders
      SET status = $1, updated_at = NOW()
      WHERE id = $2 AND restaurant_id = $3
-     RETURNING id, restaurant_id, session_id, waiter_id, approved_by, approved_at,
+     RETURNING id, restaurant_id, session_id, service_type, waiter_id, approved_by, approved_at,
                cancelled_by, cancelled_at, cancellation_reason, status, folio,
                subtotal, tax_total, discount_total, total_amount, notes, created_at, updated_at`,
     [targetStatus, orderId, ctx]
@@ -633,7 +636,7 @@ export async function cancelOrder(
          cancellation_reason = $2,
          updated_at = NOW()
      WHERE id = $3 AND restaurant_id = $4
-     RETURNING id, restaurant_id, session_id, waiter_id, approved_by, approved_at,
+     RETURNING id, restaurant_id, session_id, service_type, waiter_id, approved_by, approved_at,
                cancelled_by, cancelled_at, cancellation_reason, status, folio,
                subtotal, tax_total, discount_total, total_amount, notes, created_at, updated_at`,
     [input.cancelled_by, input.reason.trim(), orderId, ctx]

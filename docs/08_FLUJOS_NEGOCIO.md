@@ -1,6 +1,6 @@
-# Flujos de negocio — Segunda iteración
+# Flujos de negocio — Segunda iteración y operación vigente
 
-Diagramas de los procesos principales del MVP. Son propuestas de planeación, no implementación.
+Diagramas de los procesos principales. Los flujos de pedidos, sesiones y cuentas de esta versión reflejan la operación actual.
 
 ---
 
@@ -75,21 +75,40 @@ flowchart TD
     A[Cliente abre menú de su mesa] --> B[Consulta categorías y productos disponibles]
     B --> C[Agrega/quita productos y cantidades al carrito]
     C --> D[Añade observaciones opcionales]
-    D --> E[Confirma pedido]
-    E --> F[API crea order (status: pending) con snapshot de nombre, precio, impuestos]
-    F --> G[API crea order_items con snapshots]
-    G --> H[Pedido queda pendiente de aprobación del mesero]
-    H --> I[Mesero aprueba el pedido (status: pending → accepted)]
-    I --> J[Notificación en tiempo real (SSE) a cocina y mesero: nuevo pedido pendiente]
-    J --> K[Cliente recibe folio y confirma]
-    K --> L[Pedido visible en cola de cocina (status: accepted)]
+    D --> E[Elige comer aquí o para llevar]
+    E --> F[Confirma pedido]
+    F --> G[API crea order con modalidad y snapshots]
+    G --> H[API crea order_items con snapshots]
+    H --> I[Pedido aparece en cocina como nuevo y pendiente de aceptación]
+    I --> J[Cliente recibe folio y confirmación]
+    J --> K[Cocina acepta: pending → accepted]
+    K --> L[Pedido pasa a preparación]
     style L fill:#e1f7e1,stroke:#2e7d32
 ```
 
 **Reglas críticas:**
 - El precio y nombre se guardan como snapshot en `order_items`; cambios posteriores del catálogo no afectan este pedido.
-- Los pedidos por QR requieren **aprobación del mesero** antes de enviarse a cocina. Se registra quién aprobó (`approved_by`, `approved_at`).
-- Un pedido no aprobado no aparece en la cola de preparación de cocina.
+- Los pedidos por QR aparecen inmediatamente en cocina con estado `pending`; cocina los acepta para comenzar su preparación. El mesero puede seguir supervisándolos.
+- Mientras el pedido siga en `pending`, el cliente puede corregir productos, cantidades y notas. Después de aceptarlo, la API rechaza cambios.
+- Si ya se copiaron los artículos a una cuenta solicitada, la edición se bloquea para proteger sus importes.
+
+## 3.1 Pedido capturado por el mesero
+
+```mermaid
+flowchart TD
+    A[Mesero consulta las mesas activas de su restaurante] --> B[Selecciona la mesa]
+    B --> C{¿Tiene sesión abierta?}
+    C -->|Sí| D[Usa la sesión existente]
+    C -->|No| E[API abre una sesión para esa mesa]
+    D --> F[Mesero selecciona productos y cantidades]
+    E --> F
+    F --> G[Mesero elige comer aquí o para llevar]
+    G --> H[API crea pedido con modalidad y usuario del mesero como autor]
+    H --> I[El pedido aparece en la misma cola de cocina que los pedidos QR]
+    I --> J[Cocina acepta y prepara]
+```
+
+La mesa y el catálogo se consultan dentro del restaurante del usuario autenticado. Un ID de mesa enviado por el navegador nunca cambia el contexto del tenant.
 
 ---
 
@@ -97,8 +116,8 @@ flowchart TD
 
 ```mermaid
 stateDiagram-v2
-    [*] --> pending: pedido creado (por QR)
-    pending --> accepted: mesero aprueba el pedido
+    [*] --> pending: pedido creado por QR o mesero
+    pending --> accepted: cocina acepta; el mesero puede aprobar como alternativa
     accepted --> in_preparing: cocina inicia preparación (notificación SSE)
     in_preparing --> ready: cocina marca como listo
     ready --> delivered: mesero entrega al cliente
@@ -114,8 +133,8 @@ stateDiagram-v2
 - No se eliminan pedidos ni movimientos históricos; se marca como `cancelled` y se audita.
 - Si el pedido ya está en preparación, se requiere aprobación de administrador.
 
-**Cocina:** ve cola de preparación, productos, cantidades y notas; cambia estado a `in_preparing` / `ready`; filtra por estado y antigüedad.
-**Mesero:** acepta pedidos, marca como entregados, gestiona solicitudes de cuenta y autoriza cancelaciones.
+**Cocina:** ve pedidos nuevos y aceptados, productos, cantidades y notas; acepta pedidos, cambia estado a `in_preparing` / `ready` y filtra por estado y antigüedad.
+**Mesero:** crea pedidos desde una mesa, marca pedidos listos como entregados, gestiona solicitudes de cuenta y autoriza cancelaciones.
 
 **Casos alternativos:**
 - Producto agotado durante la cocina → mesero notifica al cliente y cancela el artículo o el pedido completo; se registra auditoría.
@@ -131,12 +150,17 @@ flowchart TD
     B --> C[Agrega productos al carrito]
     C --> D[Envía nuevo pedido vinculado a la misma table_session]
     D --> E[Se crea nueva order dentro de la sesión existente]
-    E --> F[Se suma al consumo de la sesión y a la cuenta abierta]
-    F --> G[Cocina y mesero reciben el nuevo pedido]
-    style G fill:#e1f7e1,stroke:#2e7d32
+    E --> F[Se suma al consumo de la sesión]
+    F --> G{¿Ya existe cuenta abierta?}
+    G -->|Sí| H[Se sincronizan conceptos y total pendiente de la cuenta]
+    G -->|No| I[Se incorporará al abrir la cuenta]
+    H --> J[Cocina y mesero reciben el nuevo pedido por SSE]
+    I --> J
+    style J fill:#e1f7e1,stroke:#2e7d32
 ```
 
 **Regla:** todos los pedidos de una visita se relacionan con la misma sesión. Una sesión cerrada no acepta pedidos nuevos.
+La cuenta consolida los pedidos activos y actualiza su saldo incluso si el mesero ya tiene abierta la ventana de cobro.
 
 ---
 

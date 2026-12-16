@@ -247,6 +247,22 @@ export async function getOrCreateBillForSession(
   return getBillById(client, billId);
 }
 
+/** Mantiene la cuenta consolidada al día si ya fue abierta para esta sesión. */
+export async function refreshBillForSessionIfExists(
+  client: PoolClient,
+  sessionId: string
+): Promise<Bill | null> {
+  const ctx = await requireCtx(client);
+  const result = await client.query(
+    `SELECT id FROM bills
+     WHERE restaurant_id = $1 AND session_id = $2 AND status <> 'voided'
+     ORDER BY opened_at DESC LIMIT 1`,
+    [ctx, sessionId]
+  );
+  if (!result.rows.length) return null;
+  return getOrCreateBillForSession(client, sessionId);
+}
+
 export async function getBillById(client: PoolClient, billId: string): Promise<Bill> {
   const ctx = await requireCtx(client);
 
