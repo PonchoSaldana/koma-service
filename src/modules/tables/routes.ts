@@ -2,9 +2,18 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
 import { runWithRestaurant } from '../../shared/middleware/tenant-middleware';
+import { requireStaffAuth } from '../../shared/middleware/auth-middleware';
 import { generateDeviceToken, verifyDeviceToken } from '../../shared/auth/jwt';
 import { UnauthorizedError, ValidationError } from '../../shared/errors';
-import { resolveQrTokenPublic, validateQrToken } from './qr_tokens/repository';
+import {
+  createQrToken,
+  getActiveQrTokenByTable,
+  regenerateQrToken,
+  resolveQrTokenPublic,
+  revokeQrToken,
+  validateQrToken,
+} from './qr_tokens/repository';
+import { createTableClient, listTables, updateTable } from './tables/repository';
 import { openSession, getSessionById } from './sessions/repository';
 import {
   registerOrGetParticipant,
@@ -149,6 +158,128 @@ tablesRouter.get(
         },
         participants_count: data.participants.length,
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// ============================================================
+// Operación y administración de mesas y QR (HU-2.1, HU-2.4)
+// ============================================================
+
+const createTableSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  code: z.string().trim().min(1).max(50),
+  capacity: z.number().int().positive().optional(),
+});
+
+const updateTableSchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  code: z.string().trim().min(1).max(50).optional(),
+  capacity: z.number().int().positive().optional(),
+  status: z.enum(['active', 'inactive', 'maintenance']).optional(),
+});
+
+tablesRouter.get(
+  '/api/staff/tables',
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin', 'waiter', 'kitchen']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const staff = req.staffContext!;
+      const tables = await listTables(staff.restaurant_id);
+      res.status(200).json({ tables });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+tablesRouter.post(
+  '/api/admin/tables',
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = createTableSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ValidationError('Datos de mesa inválidos');
+      }
+
+      const staff = req.staffContext!;
+      const data = await runWithRestaurant(staff.restaurant_id, async (client) => {
+        const table = await createTableClient(client, parsed.data);
+        const qr = await createQrToken(client, { table_id: table.id });
+        return { table, qr };
+      });
+
+      res.status(201).json(data);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+tablesRouter.patch(
+  '/api/admin/tables/:id',
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = updateTableSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ValidationError('Datos de actualización de mesa inválidos');
+      }
+
+      const staff = req.staffContext!;
+      const table = await updateTable(staff.restaurant_id, String(req.params.id), parsed.data);
+      res.status(200).json({ table });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+tablesRouter.get(
+  '/api/admin/tables/:id/qr',
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const staff = req.staffContext!;
+      const qr = await runWithRestaurant(staff.restaurant_id, (client) =>
+        getActiveQrTokenByTable(client, String(req.params.id))
+      );
+      res.status(200).json({ qr });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+tablesRouter.post(
+  '/api/admin/tables/:id/qr/regenerate',
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const staff = req.staffContext!;
+      const qr = await runWithRestaurant(staff.restaurant_id, (client) =>
+        regenerateQrToken(client, String(req.params.id))
+      );
+      res.status(201).json({ qr });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+tablesRouter.post(
+  '/api/admin/qr/:id/revoke',
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const staff = req.staffContext!;
+      const qr = await runWithRestaurant(staff.restaurant_id, (client) =>
+        revokeQrToken(client, String(req.params.id), { revoked_by: staff.user_id })
+      );
+      res.status(200).json({ qr });
     } catch (error) {
       next(error);
     }

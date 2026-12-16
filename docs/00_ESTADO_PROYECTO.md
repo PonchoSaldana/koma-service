@@ -1,19 +1,19 @@
 # Estado del Proyecto — SaaS de Restaurantes
 
 **Fecha:** 15 de diciembre de 2026  
-**Sprint actual:** Sprint 5/6 — Cuentas, pagos parciales, propinas, división de cuenta y cierre (**COMPLETADO**)  
-**Versión:** 1.5.0 (Sprints 1–6 verificados contra PostgreSQL 18.1)
+**Sprint actual:** Sprint 7/8 — Reportes financieros (D11), auditoría y gestión administrativa (**COMPLETADO**)  
+**Versión:** 1.6.0 (Sprints 1–8 verificados contra PostgreSQL 18.1)
 
 ---
 
 ## Resumen ejecutivo
 
-Se completaron y verificaron los **Sprints 1 al 6 (backend núcleo completo)** contra PostgreSQL 18.1 real en Windows:
+Se completaron y verificaron los **Sprints 1 al 8 (backend completo del MVP operativo)** contra PostgreSQL 18.1 real en Windows:
 - `docker-compose.yml` validado con Docker Desktop `29.10.2` (puertos configurables `5433`/`6433`).
 - Compilación TypeScript (`npx tsc --noEmit`) **sin errores**.
 - 5 migraciones SQL ejecutadas sin errores sobre `saas_restaurants` (`001`–`005`) con `FORCE ROW LEVEL SECURITY` en todas las tablas multi-tenant (D10).
-- Suite completa de pruebas (`npm test`): **5/5 suites, 41/41 pruebas aprobadas** usando el rol real `saas_app` (sin `SUPERUSER` ni `BYPASSRLS`).
-- Flujo end-to-end completo: login de personal, escaneo QR y múltiples participantes por sesión (D13), menú digital, pedidos con snapshots (D3), aprobación obligatoria del mesero antes de cocina (D7), cancelación auditada (D6), notificaciones SSE aisladas (D8), cuentas consolidadas, división de cuenta entre participantes (D12), pagos parciales idempotentes (D4), propinas separadas del consumo (D5), reembolsos auditados y cierre de cuenta/sesión dejando el QR permanente activo (D13).
+- Suite completa de pruebas (`npm test`): **6/6 suites, 44/44 pruebas aprobadas** usando el rol real `saas_app` (sin `SUPERUSER` ni `BYPASSRLS`).
+- Módulos activos y probados: autenticación de personal (`POST /api/auth/login`), mesas y QR (`/api/admin/tables`, `/api/staff/tables`, `/api/public/qr/:token/scan`, `/api/client/session`), catálogo/menú (`/api/client/menu`, `/api/admin/categories`, `/api/admin/products`), pedidos y cocina con aprobación/cancelación/SSE (`/api/client/orders`, `/api/staff/orders`, `/api/kitchen/queue`, `/api/staff/events`, `/api/client/events`), cuentas/pagos/propinas/división/reembolsos (`/api/client/bill*`, `/api/staff/bills*`) y reportes financieros D11 + auditoría (`/api/admin/reports/financial`, `/api/admin/audit-logs`).
 - Repositorio sincronizado en GitHub privado: `https://github.com/PonchoSaldana/saas-restaurantes` (rama `main`).
 
 ---

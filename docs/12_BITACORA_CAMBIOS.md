@@ -139,7 +139,19 @@
 5. `tests/isolation/multi-tenant-isolation.test.ts`: corregido error de sintaxis, orden de inserción de `roles`, creación de `table_sessions` antes de `orders`, separación de `adminPool` (seed/cleanup) y `appPool` (`saas_app`, pruebas RLS reales), y verificación explícita de `rolbypassrls = false` y `relforcerowsecurity = true`.
 6. `.gitignore` creado y repositorio sincronizado con `https://github.com/PonchoSaldana/saas-restaurantes` (`main`).
 
-**Siguiente paso:** Sprint 7/8 — Reportes financieros diferenciados (ventas, cobros, descuentos, impuestos, devoluciones, propinas y utilidad estimada solo con costos suficientes D11), consulta de `audit_logs` y endpoints administrativos de mesas/QR y trabajadores.
+**Siguiente paso:** Sprint 9 / Frontend MVP — Onboarding/registro de restaurantes (self-registration + panel SaaS, HU-1.1/HU-1.2), gestión de trabajadores (HU-1.3), planes/suscripciones (HU-7.1/HU-7.2) o arranque del Frontend (PWA cliente + paneles de mesero/cocina/admin).
+
+## Sprint 7/8 — Reportes financieros (D11), auditoría y admin de mesas/QR (15 de diciembre de 2026)
+
+1. `src/modules/reports/repository.ts`, `index.ts` y `routes.ts` (NUEVO):
+   - `getFinancialReport`: distingue `registered_sales`, `discounts`, `taxes`, `collections`, `tips_collected`, `refunds`, `net_collections` y `cost_analysis`.
+   - Cumple estrictamente **D11**: `estimated_profit` es `null` cuando faltan `cost_snapshot` en los artículos vendidos; solo calcula utilidad estimada operativa cuando la cobertura es del 100% (`has_sufficient_cost_data = true`).
+   - Endpoint `GET /api/admin/reports/financial` (`restaurant_owner` / `restaurant_admin`).
+2. `src/modules/audit/audit_logs/repository.ts` e `index.ts` (NUEVO):
+   - `listAuditLogs` acotado por RLS; endpoint `GET /api/admin/audit-logs`.
+3. `src/modules/tables/routes.ts`: agregados `/api/staff/tables`, `/api/admin/tables` (crea mesa + primer QR), `PATCH /api/admin/tables/:id`, `GET /api/admin/tables/:id/qr`, `POST /api/admin/tables/:id/qr/regenerate` y `POST /api/admin/qr/:id/revoke`.
+4. `tests/reports/reports-and-audit.test.ts` (NUEVO): 3 pruebas verificando desglose financiero, omisión de utilidad sin costos suficientes (D11), cálculo con cobertura 100%, consulta de `audit_logs` y aislamiento RLS.
+5. Resultado `npm test`: **6/6 suites, 44/44 pruebas aprobadas** en PostgreSQL 18.1. `npx tsc --noEmit`: **0 errores**.
 
 ## Sprint 5/6 — Cuentas, pagos idempotentes, propinas, división y cierre (15 de diciembre de 2026)
 
