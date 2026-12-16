@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { query } from '../../shared/db/connection';
 import { generateStaffToken, StaffRole } from '../../shared/auth/staff-jwt';
 import { createRateLimiter } from '../../shared/middleware/rate-limit';
+import { requireStaffAuth } from '../../shared/middleware/auth-middleware';
 import { ForbiddenError, UnauthorizedError, ValidationError } from '../../shared/errors';
 
 const loginSchema = z.object({
@@ -116,5 +117,38 @@ authRouter.post('/api/auth/logout', (_req: Request, res: Response) => {
   res.clearCookie('staff_token', { path: '/' });
   res.status(200).json({ ok: true });
 });
+
+authRouter.get(
+  '/api/auth/me',
+  requireStaffAuth(),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const staff = req.staffContext!;
+      const membershipsRes = await query(
+        `SELECT restaurant_id, restaurant_name, restaurant_status, role_name
+         FROM app.get_user_memberships($1)`,
+        [staff.user_id]
+      );
+      const userRes = await query(
+        `SELECT id, email, full_name FROM users WHERE id = $1 LIMIT 1`,
+        [staff.user_id]
+      );
+      const current = membershipsRes.rows.find((m) => m.restaurant_id === staff.restaurant_id) || membershipsRes.rows[0];
+      res.status(200).json({
+        user: userRes.rows[0] || { id: staff.user_id, email: staff.email, full_name: staff.email },
+        restaurant: current
+          ? {
+              id: current.restaurant_id,
+              name: current.restaurant_name,
+              status: current.restaurant_status,
+              role: current.role_name,
+            }
+          : { id: staff.restaurant_id, name: 'Koma', status: 'active', role: staff.role },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
 
 export default authRouter;

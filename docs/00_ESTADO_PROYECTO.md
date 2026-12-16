@@ -2,19 +2,19 @@
 
 **Plataforma:** Koma  
 **Fecha:** 15 de diciembre de 2026  
-**Sprint actual:** Auditoría y endurecimiento de seguridad (`web-security-guard`) (**COMPLETADO**)  
-**Versión:** 1.8.0 (Backend MVP completo y endurecido — 54/54 pruebas aprobadas)
+**Sprint actual:** Sprint 10 — Frontend MVP de Koma (**COMPLETADO**)  
+**Versión:** 2.0.0 (Backend + Frontend MVP completos y verificados)
 
 ---
 
 ## Resumen ejecutivo
 
-Se completó y verificó el **backend completo del MVP** incluyendo endurecimiento de seguridad (`web-security-guard`) contra PostgreSQL 18.1 real en Windows:
-- `docker-compose.yml` validado con Docker Desktop `29.10.2` (puertos configurables `5433`/`6433`).
-- Compilación TypeScript (`npx tsc --noEmit`) **sin errores**.
-- 6 migraciones SQL ejecutadas limpiamente desde cero sobre `saas_restaurants` (`001`–`006`) con `FORCE ROW LEVEL SECURITY` en todas las tablas multi-tenant (D10).
-- Suite completa de pruebas (`npm test`): **8/8 suites, 54/54 pruebas aprobadas** usando el rol real `saas_app` (sin `SUPERUSER` ni `BYPASSRLS`), incluyendo pruebas HTTP End-to-End de cabeceras, cookies `HttpOnly`, validación UUID/URL, rate limiting, `restaurant_settings` y `cost_snapshot`.
-- Repositorio sincronizado en GitHub privado: `https://github.com/PonchoSaldana/saas-restaurantes` (rama `main`).
+Se completó el **Frontend MVP de Koma** (`frontend/`) conectado al backend Node.js + TypeScript + PostgreSQL RLS:
+- **Backend:** 6 migraciones SQL con `FORCE ROW LEVEL SECURITY` (D10), `npx tsc --noEmit` (0 errores), `npm test` (**8/8 suites, 54/54 pruebas aprobadas**), `GET /api/auth/me` con cookies `HttpOnly; SameSite=Strict`.
+- **Frontend (`frontend/`):** React 19 + Vite 6 + TypeScript + Tailwind CSS v4 + GSAP + Lucide + `qrcode.react` + PWA manifest y logos de Koma (`frontend/public/brand/`).
+- **Build y seguridad (`web-security-guard`):** `npm run build` en verde (`dist/`), **0 violaciones** (sin `console.*` en producción, sin JWTs en `localStorage`/`sessionStorage`, sin `dangerouslySetInnerHTML`/`eval`).
+- **Pantallas:** Landing (`/`), Registro + verificación (`/registro`), Login (`/login`), PWA Cliente QR con SSE (`/m/:token`), Cocina KDS (`/cocina`), Mesero (`/mesero`), Administración (`/admin`) y Panel SaaS (`/saas`).
+- **Repositorio:** `https://github.com/PonchoSaldana/saas-restaurantes` (rama `main`).
 
 ---
 

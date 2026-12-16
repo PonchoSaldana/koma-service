@@ -1,0 +1,581 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import {
+  Search,
+  ShoppingBag,
+  Plus,
+  Minus,
+  ClipboardList,
+  Receipt,
+  UtensilsCrossed,
+  Loader2,
+  CheckCircle2,
+  X,
+} from 'lucide-react';
+import { apiRequest, ApiError, sanitizeUrl } from '../lib/api';
+import { formatCurrency, formatTimeAgo, ORDER_STATUS_LABEL } from '../lib/format';
+
+interface Category {
+  id: string;
+  name: string;
+}
+
+interface Product {
+  id: string;
+  category_id: string | null;
+  name: string;
+  description: string | null;
+  price: number;
+  image_url: string | null;
+}
+
+interface OrderItem {
+  id: string;
+  product_name: string;
+  quantity: number;
+  unit_price: number;
+  notes: string | null;
+}
+
+interface ClientOrder {
+  id: string;
+  folio: string;
+  status: string;
+  total_amount: number;
+  notes: string | null;
+  created_at: string;
+  items?: OrderItem[];
+}
+
+interface ClientBill {
+  id: string;
+  status: string;
+  subtotal: number;
+  tax_total: number;
+  total_amount: number;
+  amount_paid: number;
+  amount_pending: number;
+}
+
+export function ClientMenuPage() {
+  const { token } = useParams<{ token: string }>();
+
+  const [booting, setBooting] = useState(true);
+  const [bootError, setBootError] = useState<string | null>(null);
+  const [tableName, setTableName] = useState('Mesa');
+  const [tab, setTab] = useState<'menu' | 'orders' | 'bill'>('menu');
+
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [search, setSearch] = useState('');
+
+  const [cart, setCart] = useState<Record<string, number>>({});
+  const [orderNotes, setOrderNotes] = useState('');
+  const [cartOpen, setCartOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const [orders, setOrders] = useState<ClientOrder[]>([]);
+  const [bill, setBill] = useState<ClientBill | null>(null);
+
+  const loadMenu = useCallback(async () => {
+    const data = await apiRequest<{ categories: Category[]; products: Product[] }>('/api/client/menu');
+    setCategories(data.categories);
+    setProducts(data.products);
+  }, []);
+
+  const loadOrders = useCallback(async () => {
+    const data = await apiRequest<{ orders: ClientOrder[] }>('/api/client/orders');
+    setOrders(data.orders);
+  }, []);
+
+  const loadBill = useCallback(async () => {
+    const data = await apiRequest<{ bill: ClientBill }>('/api/client/bill');
+    setBill(data.bill);
+  }, []);
+
+  useEffect(() => {
+    if (!token) {
+      setBootError('Código QR no válido.');
+      setBooting(false);
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const scan = await apiRequest<{ table: { name: string } }>(
+          `/api/public/qr/${encodeURIComponent(token)}/scan`,
+          { method: 'POST', body: JSON.stringify({}) }
+        );
+        if (cancelled) return;
+        setTableName(scan.table.name);
+        await Promise.all([loadMenu(), loadOrders()]);
+      } catch (err) {
+        if (!cancelled) {
+          setBootError(err instanceof ApiError ? err.message : 'No se pudo abrir la mesa.');
+        }
+      } finally {
+        if (!cancelled) setBooting(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [token, loadMenu, loadOrders]);
+
+  // SSE en tiempo real para cliente (D8)
+  useEffect(() => {
+    if (booting || bootError) return;
+
+    const es = new EventSource('/api/client/events', { withCredentials: true });
+    const onOrderEvent = () => {
+      void loadOrders();
+      if (tab === 'bill') void loadBill();
+    };
+    const onProductEvent = () => {
+      void loadMenu();
+    };
+    const onBillEvent = () => {
+      void loadBill();
+    };
+
+    es.addEventListener('order.created', onOrderEvent);
+    es.addEventListener('order.status_changed', onOrderEvent);
+    es.addEventListener('product.availability_changed', onProductEvent);
+    es.addEventListener('bill.status_changed', onBillEvent);
+
+    return () => {
+      es.close();
+    };
+  }, [booting, bootError, tab, loadOrders, loadMenu, loadBill]);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 3500);
+  };
+
+  const filteredProducts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products.filter((p) => {
+      if (selectedCategory !== 'all' && p.category_id !== selectedCategory) return false;
+      if (q && !p.name.toLowerCase().includes(q) && !(p.description || '').toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [products, selectedCategory, search]);
+
+  const cartItems = useMemo(() => {
+    return Object.entries(cart)
+      .filter(([, qty]) => qty > 0)
+      .map(([id, qty]) => {
+        const product = products.find((p) => p.id === id);
+        return product ? { product, qty } : null;
+      })
+      .filter((x): x is { product: Product; qty: number } => x !== null);
+  }, [cart, products]);
+
+  const cartCount = cartItems.reduce((acc, i) => acc + i.qty, 0);
+  const cartTotal = cartItems.reduce((acc, i) => acc + Number(i.product.price) * i.qty, 0);
+
+  const adjustQty = (productId: string, delta: number) => {
+    setCart((prev) => {
+      const next = Math.max(0, (prev[productId] || 0) + delta);
+      if (next === 0) {
+        const copy = { ...prev };
+        delete copy[productId];
+        return copy;
+      }
+      return { ...prev, [productId]: next };
+    });
+  };
+
+  const handleSubmitOrder = async () => {
+    if (cartItems.length === 0) return;
+    setSubmitting(true);
+    try {
+      const res = await apiRequest<{ order: ClientOrder }>('/api/client/orders', {
+        method: 'POST',
+        body: JSON.stringify({
+          items: cartItems.map((i) => ({ product_id: i.product.id, quantity: i.qty })),
+          notes: orderNotes.trim() || undefined,
+        }),
+      });
+      setCart({});
+      setOrderNotes('');
+      setCartOpen(false);
+      setTab('orders');
+      await loadOrders();
+      showToast(`Pedido ${res.order.folio} enviado al mesero`);
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'No se pudo enviar el pedido.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRequestBill = async () => {
+    try {
+      const res = await apiRequest<{ bill: ClientBill }>('/api/client/bill/request', {
+        method: 'POST',
+      });
+      setBill(res.bill);
+      showToast('Solicitud de cuenta enviada al mesero');
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'No se pudo solicitar la cuenta.');
+    }
+  };
+
+  if (booting) {
+    return (
+      <div className="min-h-screen bg-[#F3F2F0] flex flex-col items-center justify-center gap-3 p-6">
+        <img src="/brand/koma-orange.webp" alt="Koma" className="h-14 w-14 rounded-2xl object-cover animate-pulse" />
+        <p className="text-sm font-medium text-[#5A5D62]">Abriendo tu mesa...</p>
+      </div>
+    );
+  }
+
+  if (bootError) {
+    return (
+      <div className="min-h-screen bg-[#F3F2F0] flex items-center justify-center p-6">
+        <div className="koma-card max-w-sm w-full rounded-3xl p-6 text-center space-y-3">
+          <img src="/brand/koma-black.webp" alt="Koma" className="mx-auto h-12 w-12 rounded-2xl object-cover" />
+          <h1 className="font-display text-lg font-bold">No se pudo abrir la mesa</h1>
+          <p className="text-sm text-[#5A5D62]">{bootError}</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F3F2F0] pb-28">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-[#E5E3DF] bg-[#F3F2F0]/90 backdrop-blur-md">
+        <div className="mx-auto max-w-lg px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <img src="/brand/koma-orange.webp" alt="Koma" className="h-9 w-9 rounded-xl object-cover" />
+            <div>
+              <p className="font-display text-sm font-bold leading-tight">{tableName}</p>
+              <p className="text-xs text-[#5A5D62]">Menú digital Koma</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 rounded-2xl bg-white p-1 border border-[#E5E3DF]">
+            <button
+              type="button"
+              onClick={() => setTab('menu')}
+              className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-3 text-xs font-semibold cursor-pointer transition-colors ${
+                tab === 'menu' ? 'bg-[#1C1D1F] text-white' : 'text-[#5A5D62]'
+              }`}
+            >
+              <UtensilsCrossed className="h-3.5 w-3.5" />
+              Menú
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab('orders');
+                void loadOrders();
+              }}
+              className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-3 text-xs font-semibold cursor-pointer transition-colors ${
+                tab === 'orders' ? 'bg-[#1C1D1F] text-white' : 'text-[#5A5D62]'
+              }`}
+            >
+              <ClipboardList className="h-3.5 w-3.5" />
+              Pedidos {orders.length > 0 ? `(${orders.length})` : ''}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab('bill');
+                void loadBill();
+              }}
+              className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-3 text-xs font-semibold cursor-pointer transition-colors ${
+                tab === 'bill' ? 'bg-[#1C1D1F] text-white' : 'text-[#5A5D62]'
+              }`}
+            >
+              <Receipt className="h-3.5 w-3.5" />
+              Cuenta
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {toast && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-[#1C1D1F] text-white px-4 py-2.5 text-xs font-semibold shadow-lg flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 text-[#E85D2A]" />
+          <span>{toast}</span>
+        </div>
+      )}
+
+      <main className="mx-auto max-w-lg px-4 pt-4 space-y-4">
+        {tab === 'menu' && (
+          <>
+            <div className="relative">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5A5D62]" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar platillos o bebidas..."
+                aria-label="Buscar productos"
+                className="w-full min-h-[44px] rounded-2xl border border-[#E5E3DF] bg-white pl-10 pr-4 text-sm focus:border-[#E85D2A] focus:outline-none"
+              />
+            </div>
+
+            {categories.length > 0 && (
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory('all')}
+                  className={`min-h-[38px] shrink-0 rounded-full px-4 text-xs font-semibold cursor-pointer ${
+                    selectedCategory === 'all'
+                      ? 'bg-[#E85D2A] text-white'
+                      : 'bg-white border border-[#E5E3DF] text-[#5A5D62]'
+                  }`}
+                >
+                  Todo
+                </button>
+                {categories.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat.id)}
+                    className={`min-h-[38px] shrink-0 rounded-full px-4 text-xs font-semibold cursor-pointer ${
+                      selectedCategory === cat.id
+                        ? 'bg-[#E85D2A] text-white'
+                        : 'bg-white border border-[#E5E3DF] text-[#5A5D62]'
+                    }`}
+                  >
+                    {cat.name}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {filteredProducts.length === 0 ? (
+              <div className="koma-card rounded-3xl p-8 text-center text-sm text-[#5A5D62]">
+                No hay productos disponibles en esta categoría.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredProducts.map((product) => {
+                  const qty = cart[product.id] || 0;
+                  const img = sanitizeUrl(product.image_url);
+                  return (
+                    <article
+                      key={product.id}
+                      className="koma-card rounded-2xl p-3.5 flex items-center gap-3.5"
+                    >
+                      {img && (
+                        <img
+                          src={img}
+                          alt={product.name}
+                          className="h-20 w-20 shrink-0 rounded-xl object-cover bg-[#F3F2F0]"
+                          loading="lazy"
+                        />
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <h2 className="font-display text-sm font-bold truncate">{product.name}</h2>
+                        {product.description && (
+                          <p className="text-xs text-[#5A5D62] line-clamp-2 mt-0.5">
+                            {product.description}
+                          </p>
+                        )}
+                        <p className="mt-1.5 text-sm font-bold text-[#1C1D1F]">
+                          {formatCurrency(product.price)}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        {qty > 0 && (
+                          <>
+                            <button
+                              type="button"
+                              aria-label={`Quitar ${product.name}`}
+                              onClick={() => adjustQty(product.id, -1)}
+                              className="h-10 w-10 inline-flex items-center justify-center rounded-xl border border-[#E5E3DF] bg-white cursor-pointer"
+                            >
+                              <Minus className="h-4 w-4" />
+                            </button>
+                            <span className="w-6 text-center text-sm font-bold">{qty}</span>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          aria-label={`Agregar ${product.name}`}
+                          onClick={() => adjustQty(product.id, 1)}
+                          className="h-10 w-10 inline-flex items-center justify-center rounded-xl bg-[#E85D2A] text-white cursor-pointer hover:bg-[#D24E1E]"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {tab === 'orders' && (
+          <div className="space-y-3">
+            {orders.length === 0 ? (
+              <div className="koma-card rounded-3xl p-8 text-center text-sm text-[#5A5D62]">
+                Aún no has enviado pedidos en esta sesión.
+              </div>
+            ) : (
+              orders.map((order) => (
+                <article key={order.id} className="koma-card rounded-2xl p-4 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-display text-sm font-bold">{order.folio}</p>
+                      <p className="text-xs text-[#5A5D62]">{formatTimeAgo(order.created_at)}</p>
+                    </div>
+                    <span className="rounded-full bg-[#F3F2F0] px-3 py-1 text-xs font-semibold text-[#1C1D1F]">
+                      {ORDER_STATUS_LABEL[order.status] || order.status}
+                    </span>
+                  </div>
+                  {order.items && order.items.length > 0 && (
+                    <ul className="border-t border-[#E5E3DF] pt-2 space-y-1 text-xs text-[#5A5D62]">
+                      {order.items.map((it) => (
+                        <li key={it.id} className="flex justify-between">
+                          <span>
+                            {it.quantity}× {it.product_name}
+                          </span>
+                          <span className="font-medium text-[#1C1D1F]">
+                            {formatCurrency(Number(it.unit_price) * it.quantity)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="flex justify-between border-t border-[#E5E3DF] pt-2 text-sm font-bold">
+                    <span>Total</span>
+                    <span>{formatCurrency(order.total_amount)}</span>
+                  </div>
+                </article>
+              ))
+            )}
+          </div>
+        )}
+
+        {tab === 'bill' && (
+          <div className="koma-card rounded-3xl p-5 space-y-4">
+            <h2 className="font-display text-lg font-bold">Cuenta de la mesa</h2>
+            {!bill ? (
+              <p className="text-sm text-[#5A5D62]">Cargando resumen...</p>
+            ) : (
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between text-[#5A5D62]">
+                  <span>Subtotal</span>
+                  <span>{formatCurrency(bill.subtotal)}</span>
+                </div>
+                <div className="flex justify-between text-[#5A5D62]">
+                  <span>Impuestos</span>
+                  <span>{formatCurrency(bill.tax_total)}</span>
+                </div>
+                <div className="flex justify-between font-bold text-base border-t border-[#E5E3DF] pt-2">
+                  <span>Total consumo</span>
+                  <span>{formatCurrency(bill.total_amount)}</span>
+                </div>
+                <div className="flex justify-between text-emerald-700 font-medium">
+                  <span>Pagado</span>
+                  <span>{formatCurrency(bill.amount_paid)}</span>
+                </div>
+                <div className="flex justify-between text-[#E85D2A] font-bold">
+                  <span>Saldo pendiente</span>
+                  <span>{formatCurrency(bill.amount_pending)}</span>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleRequestBill}
+              className="w-full min-h-[48px] rounded-2xl bg-[#1C1D1F] text-white text-sm font-semibold hover:bg-black cursor-pointer"
+            >
+              Solicitar cuenta al mesero
+            </button>
+          </div>
+        )}
+      </main>
+
+      {/* Floating Cart Bar */}
+      {cartCount > 0 && tab === 'menu' && (
+        <div className="fixed bottom-4 left-0 right-0 z-40 px-4">
+          <div className="mx-auto max-w-lg">
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="w-full min-h-[54px] rounded-2xl bg-[#1C1D1F] text-white px-5 shadow-xl flex items-center justify-between cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2 text-sm font-semibold">
+                <ShoppingBag className="h-4 w-4 text-[#E85D2A]" />
+                {cartCount} {cartCount === 1 ? 'producto' : 'productos'}
+              </span>
+              <span className="text-sm font-bold">{formatCurrency(cartTotal)} · Ver pedido</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Cart Drawer */}
+      {cartOpen && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-end justify-center">
+          <div className="w-full max-w-lg rounded-t-3xl bg-white p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold">Tu pedido</h2>
+              <button
+                type="button"
+                aria-label="Cerrar carrito"
+                onClick={() => setCartOpen(false)}
+                className="h-10 w-10 inline-flex items-center justify-center rounded-xl hover:bg-[#F3F2F0] cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              {cartItems.map(({ product, qty }) => (
+                <div key={product.id} className="flex items-center justify-between text-sm">
+                  <span>
+                    {qty}× {product.name}
+                  </span>
+                  <span className="font-semibold">{formatCurrency(Number(product.price) * qty)}</span>
+                </div>
+              ))}
+            </div>
+
+            <div>
+              <label htmlFor="orderNotes" className="block text-xs font-medium text-[#5A5D62] mb-1">
+                Observaciones para cocina (opcional)
+              </label>
+              <textarea
+                id="orderNotes"
+                rows={2}
+                value={orderNotes}
+                onChange={(e) => setOrderNotes(e.target.value)}
+                placeholder="Ej. Sin cebolla, salsa aparte..."
+                className="w-full rounded-xl border border-[#E5E3DF] p-3 text-sm focus:border-[#E85D2A] focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={handleSubmitOrder}
+              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#E85D2A] text-white text-sm font-bold hover:bg-[#D24E1E] disabled:opacity-60 cursor-pointer"
+            >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              Confirmar pedido · {formatCurrency(cartTotal)}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

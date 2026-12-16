@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+:root {
+  --koma-orange: #E85D2A;
+  --koma-orange-hover: #D24E1E;
+  --koma-ink: #1C1D1F;
+  --koma-slate: #5A5D62;
+  --koma-canvas: #F3F2F0;
+  --koma-surface: #FFFFFF;
+  --koma-border: #E5E3DF;
+}
+
+body {
+  font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+  background-color: var(--koma-canvas);
+  color: var(--koma-ink);
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: 'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif;
+}
+
+.koma-glass {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 20px 40px rgba(28, 29, 31, 0.06);
+}
+
+.koma-card {
+  background: var(--koma-surface);
+  border: 1px solid var(--koma-border);
+  box-shadow: 0 12px 32px rgba(28, 29, 31, 0.045);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.koma-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 20px 44px rgba(28, 29, 31, 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -139,7 +139,20 @@
 5. `tests/isolation/multi-tenant-isolation.test.ts`: corregido error de sintaxis, orden de inserción de `roles`, creación de `table_sessions` antes de `orders`, separación de `adminPool` (seed/cleanup) y `appPool` (`saas_app`, pruebas RLS reales), y verificación explícita de `rolbypassrls = false` y `relforcerowsecurity = true`.
 6. `.gitignore` creado y repositorio sincronizado con `https://github.com/PonchoSaldana/saas-restaurantes` (`main`).
 
-**Siguiente paso:** Sprint 10 — Frontend MVP de **Koma** (PWA móvil para cliente + paneles de mesero, cocina, administración y SaaS), integrando los logos en `assets/koma/logos/`.
+**Siguiente paso:** Pruebas piloto en navegador real (`npm run dev` en backend + `npm run dev` en `frontend/`) y preparación de despliegue en Hostinger VPS (D9).
+
+## Sprint 10 — Frontend MVP de Koma (15 de diciembre de 2026)
+
+1. `src/modules/auth/routes.ts`: agregado `GET /api/auth/me` para restaurar sesión desde cookie `HttpOnly` sin usar `localStorage`.
+2. `frontend/`: proyecto React 19 + Vite 6 + TypeScript + Tailwind CSS v4 + GSAP + Lucide + `qrcode.react` con proxy `/api` → `http://localhost:3000`, `esbuild.drop` en build de producción (`web-security-guard`) y logos de **Koma** en `frontend/public/brand/` + `manifest.webmanifest`.
+3. Páginas implementadas:
+   - `LandingPage.tsx` (`/`), `RegisterPage.tsx` (`/registro`), `LoginPage.tsx` (`/login`).
+   - `ClientMenuPage.tsx` (`/m/:token`, PWA móvil primero con SSE `/api/client/events`, carrito, pedidos y cuenta).
+   - `KitchenPage.tsx` (`/cocina`, cola de preparación en tiempo real vía SSE).
+   - `WaiterPage.tsx` (`/mesero`, mesas, aprobación de pedidos, entregas, cobros parciales/propinas/cierre).
+   - `AdminPage.tsx` (`/admin`, menú y captura de costos D11, mesas y QR descargable SVG/regenerar/revocar, equipo, reportes D11 + `audit_logs` y configuración).
+   - `SaasAdminPage.tsx` (`/saas`, métricas globales y planes).
+4. Verificación: `frontend` build (`tsc --noEmit && vite build`) ✅, auditoría `web-security-guard` ✅ (0 violaciones), backend `tsc --noEmit` ✅ y `npm test` (**8/8 suites, 54/54 pruebas aprobadas**).
 
 ## Identidad de marca y skills de diseño (15 de diciembre de 2026)
 
