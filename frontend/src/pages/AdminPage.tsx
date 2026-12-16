@@ -5,6 +5,7 @@ import {
   RefreshCw,
   Ban,
   Download,
+  Trash2,
   TrendingUp,
   Users,
   Settings,
@@ -240,6 +241,20 @@ export function AdminPage() {
   const handleViewQr = async (table: TableRow) => {
     const res = await apiRequest<{ qr: QrRow | null }>(`/api/admin/tables/${table.id}/qr`);
     setSelectedQr({ table, qr: res.qr });
+  };
+
+  const handleDeleteTable = async (table: TableRow) => {
+    if (!window.confirm(`¿Borrar la mesa "${table.name}"?`)) return;
+    try {
+      await apiRequest(`/api/admin/tables/${table.id}`, { method: 'DELETE' });
+      if (selectedQr?.table.id === table.id) {
+        setSelectedQr(null);
+      }
+      await loadTables();
+      notify(`Mesa "${table.name}" eliminada.`);
+    } catch (err) {
+      notify(err instanceof ApiError ? err.message : 'No se pudo eliminar la mesa.');
+    }
   };
 
   const handleRegenerateQr = async () => {
@@ -514,13 +529,23 @@ export function AdminPage() {
                         {t.code} · {t.capacity} personas
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleViewQr(t)}
-                      className="min-h-[38px] rounded-xl bg-[#1C1D1F] text-white px-3 text-xs font-semibold cursor-pointer"
-                    >
-                      Ver QR
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleViewQr(t)}
+                        className="min-h-[38px] rounded-xl bg-[#18181B] text-white px-3 text-xs font-semibold cursor-pointer"
+                      >
+                        Ver QR
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Borrar ${t.name}`}
+                        onClick={() => handleDeleteTable(t)}
+                        className="min-h-[38px] inline-flex items-center justify-center rounded-xl border border-[#DC2626]/30 text-[#DC2626] hover:bg-[#DC2626]/10 px-2.5 text-xs font-semibold cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

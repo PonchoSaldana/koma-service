@@ -80,7 +80,7 @@ async function listTablesClient(client: PoolClient): Promise<Table[]> {
   const result = await client.query(
     `SELECT id, restaurant_id, name, code, capacity, status, current_session_id, created_at, updated_at
      FROM tables
-     WHERE restaurant_id = $1
+     WHERE restaurant_id = $1 AND status <> 'inactive'
      ORDER BY name`,
     [ctx]
   );
@@ -240,6 +240,56 @@ export async function setCurrentSession(
   return runWithRestaurant(restaurantId, (client) => setCurrentSessionClient(client, tableId, sessionId));
 }
 
+export async function deleteTable(
+  restaurantId: string,
+  id: string
+): Promise<{ deleted: boolean; archived: boolean }> {
+  return runWithRestaurant(restaurantId, async (client) => {
+    const ctx = await assertTenantContext(client);
+    if (!ctx) {
+      throw new Error('Contexto de tenant no establecido');
+    }
+
+    const table = await getTableByIdClient(client, id);
+    if (table.current_session_id) {
+      throw new ConflictError('No se puede borrar una mesa con una sesión abierta');
+    }
+
+    const openCheck = await client.query(
+      `SELECT 1 FROM table_sessions WHERE table_id = $1 AND restaurant_id = $2 AND status = 'open' LIMIT 1`,
+      [id, ctx]
+    );
+    if (openCheck.rows.length > 0) {
+      throw new ConflictError('No se puede borrar una mesa con una sesión abierta');
+    }
+
+    // Si tiene historial previo cerrado, desactivar la mesa y revocar QR para no borrar ventas históricas
+    const historyCheck = await client.query(
+      `SELECT 1 FROM table_sessions WHERE table_id = $1 AND restaurant_id = $2 LIMIT 1`,
+      [id, ctx]
+    );
+    if (historyCheck.rows.length > 0) {
+      await client.query(
+        `UPDATE table_qr_tokens SET active = FALSE, revoked_at = NOW(), updated_at = NOW()
+         WHERE table_id = $1 AND restaurant_id = $2 AND active = TRUE`,
+        [id, ctx]
+      );
+      await client.query(
+        `UPDATE tables SET status = 'inactive', updated_at = NOW()
+         WHERE id = $1 AND restaurant_id = $2`,
+        [id, ctx]
+      );
+      return { deleted: false, archived: true };
+    }
+
+    await client.query(
+      `DELETE FROM tables WHERE id = $1 AND restaurant_id = $2`,
+      [id, ctx]
+    );
+    return { deleted: true, archived: false };
+  });
+}
+
 export default {
   createTable,
   getTableById,
@@ -247,4 +297,5 @@ export default {
   listTables,
   updateTable,
   setCurrentSession,
+  deleteTable,
 };

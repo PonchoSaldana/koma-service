@@ -60,7 +60,7 @@ workersRouter.post(
     try {
       const parsed = inviteSchema.safeParse(req.body);
       if (!parsed.success) {
-        throw new ValidationError('Datos de trabajador inválidos');
+        throw new ValidationError(parsed.error.issues[0]?.message || 'Datos de trabajador inválidos');
       }
 
       const staff = req.staffContext!;

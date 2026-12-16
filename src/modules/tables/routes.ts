@@ -15,7 +15,7 @@ import {
   revokeQrToken,
   validateQrToken,
 } from './qr_tokens/repository';
-import { createTableClient, listTables, updateTable } from './tables/repository';
+import { createTableClient, deleteTable, listTables, updateTable } from './tables/repository';
 import { openSession, getSessionById } from './sessions/repository';
 import {
   registerOrGetParticipant,
@@ -250,6 +250,21 @@ tablesRouter.patch(
       const tableId = parseUuid(req.params.id, 'table_id');
       const table = await updateTable(staff.restaurant_id, tableId, parsed.data);
       res.status(200).json({ table });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+tablesRouter.delete(
+  '/api/admin/tables/:id',
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const staff = req.staffContext!;
+      const tableId = parseUuid(req.params.id, 'table_id');
+      const result = await deleteTable(staff.restaurant_id, tableId);
+      res.status(200).json(result);
     } catch (error) {
       next(error);
     }
