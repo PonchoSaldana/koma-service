@@ -58,6 +58,43 @@ authRouter.post(
         throw new UnauthorizedError('Email o contraseña incorrectos');
       }
 
+      // Verificar primero si es operador global de plataforma (platform_admin)
+      const adminRes = await query(`SELECT app.is_platform_admin($1) AS is_admin`, [user.id]);
+      if (adminRes.rows[0]?.is_admin) {
+        const platformScopeId = '00000000-0000-0000-0000-000000000000';
+        const staffToken = generateStaffToken({
+          user_id: user.id,
+          restaurant_id: platformScopeId,
+          role: 'platform_admin',
+          email: user.email,
+        });
+
+        res.cookie('staff_token', staffToken, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: 'strict',
+          maxAge: 15 * 60 * 1000,
+          path: '/',
+        });
+
+        res.status(200).json({
+          access_token: staffToken,
+          user: {
+            id: user.id,
+            email: user.email,
+            full_name: user.full_name,
+          },
+          restaurant: {
+            id: platformScopeId,
+            name: 'Koma Plataforma',
+            status: 'active',
+            role: 'platform_admin',
+          },
+          memberships: [],
+        });
+        return;
+      }
+
       const membershipsRes = await query(
         `SELECT restaurant_id, restaurant_name, restaurant_status, role_name
          FROM app.get_user_memberships($1)`,
@@ -124,13 +161,27 @@ authRouter.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const staff = req.staffContext!;
+      const userRes = await query(
+        `SELECT id, email, full_name FROM users WHERE id = $1 LIMIT 1`,
+        [staff.user_id]
+      );
+
+      if (staff.role === 'platform_admin') {
+        res.status(200).json({
+          user: userRes.rows[0] || { id: staff.user_id, email: staff.email, full_name: staff.email },
+          restaurant: {
+            id: staff.restaurant_id,
+            name: 'Koma Plataforma',
+            status: 'active',
+            role: 'platform_admin',
+          },
+        });
+        return;
+      }
+
       const membershipsRes = await query(
         `SELECT restaurant_id, restaurant_name, restaurant_status, role_name
          FROM app.get_user_memberships($1)`,
-        [staff.user_id]
-      );
-      const userRes = await query(
-        `SELECT id, email, full_name FROM users WHERE id = $1 LIMIT 1`,
         [staff.user_id]
       );
       const current = membershipsRes.rows.find((m) => m.restaurant_id === staff.restaurant_id) || membershipsRes.rows[0];

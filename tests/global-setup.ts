@@ -20,6 +20,7 @@ const MIGRATIONS = [
   '004_session_participants_and_splits.sql',
   '005_menu_catalog.sql',
   '006_onboarding_and_plans.sql',
+  '007_platform_admins.sql',
 ];
 
 export default async function globalSetup() {
