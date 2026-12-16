@@ -78,9 +78,7 @@ export function RegisterPage() {
             <ArrowLeft className="h-4 w-4" />
             Volver al inicio
           </Link>
-          <div className="overflow-hidden">
-            <KomaLogo variant="principal" className="h-20 -my-4 w-auto object-contain" />
-          </div>
+          <KomaLogo variant="principal" className="h-12 w-auto object-contain" />
         </div>
 
         <div className="koma-card rounded-3xl p-6 sm:p-8">
@@ -90,8 +88,9 @@ export function RegisterPage() {
                 <h1 className="font-display text-2xl font-bold text-[#1C1D1F]">
                   Registra tu restaurante en Koma
                 </h1>
-                <p className="mt-1 text-sm text-[#5A5D62]">
-                  Incluye 14 días de prueba. Necesitarás verificar tu correo para activar el salón.
+                <p className="mt-1 text-sm text-[#52525B]">
+                  Crea tu cuenta y comienza a operar tu salón. Necesitarás verificar tu correo para
+                  activar el restaurante.
                 </p>
               </div>
 

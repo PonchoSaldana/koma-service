@@ -46,11 +46,11 @@ export function LandingPage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2 sm:px-6">
           <Link
             to="/"
-            className="flex items-center overflow-hidden rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E85D2A]"
+            className="flex items-center rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E85D2A]"
           >
             <KomaLogo
               variant="principal"
-              className="h-24 sm:h-28 -my-5 w-auto object-contain"
+              className="h-12 sm:h-14 w-auto object-contain"
             />
           </Link>
 
@@ -101,7 +101,7 @@ export function LandingPage() {
                   to="/registro"
                   className="min-h-[50px] inline-flex items-center gap-2 rounded-2xl bg-[#E85D2A] px-6 py-3 text-base font-semibold text-white shadow-lg shadow-[#E85D2A]/20 hover:bg-[#C94A1C] transition-all"
                 >
-                  Comenzar prueba de 14 días
+                  Registrar mi restaurante
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
@@ -342,9 +342,7 @@ export function LandingPage() {
 
       <footer className="border-t border-[#E5E4E0] bg-[#F9F8F6]">
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 flex flex-wrap items-center justify-between gap-4">
-          <div className="overflow-hidden">
-            <KomaLogo variant="principal" className="h-20 -my-4 w-auto object-contain" />
-          </div>
+          <KomaLogo variant="principal" className="h-11 w-auto object-contain" />
           <div className="flex items-center gap-6 text-xs font-semibold text-[#52525B]">
             <Link to="/registro" className="hover:text-[#E85D2A]">
               Registrar restaurante
