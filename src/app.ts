@@ -1,4 +1,5 @@
 import express, { Request, Response, NextFunction } from 'express';
+import fs from 'fs';
 import path from 'path';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -28,8 +29,9 @@ export function createApp() {
         directives: {
           defaultSrc: ["'self'"],
           scriptSrc: ["'self'"],
-          styleSrc: ["'self'", "'unsafe-inline'"],
-          imgSrc: ["'self'", 'https:', 'data:'],
+          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+          imgSrc: ["'self'", 'https:', 'data:', 'blob:'],
           connectSrc: ["'self'"],
           frameAncestors: ["'none'"],
         },
@@ -66,6 +68,24 @@ export function createApp() {
   app.use(workersRouter);
   app.use(platformRouter);
   app.use(settingsRouter);
+
+  // En producción (Railway / Docker), Express sirve el frontend compilado si existe
+  const frontendDistPath = path.resolve(process.cwd(), 'frontend', 'dist');
+  if (fs.existsSync(frontendDistPath)) {
+    app.use(express.static(frontendDistPath));
+    app.use((req: Request, res: Response, next: NextFunction) => {
+      if (
+        req.method === 'GET' &&
+        !req.path.startsWith('/api') &&
+        !req.path.startsWith('/uploads') &&
+        req.path !== '/health'
+      ) {
+        res.sendFile(path.join(frontendDistPath, 'index.html'));
+        return;
+      }
+      next();
+    });
+  }
 
   // Manejo centralizado de errores (nunca expone stack traces al cliente)
   app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {

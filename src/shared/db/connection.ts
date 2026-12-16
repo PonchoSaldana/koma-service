@@ -15,6 +15,21 @@ export interface DatabaseConfig {
 }
 
 function buildConfigFromEnv(prefix: string = 'DB'): DatabaseConfig {
+  const databaseUrl = prefix === 'DB' && !process.env.DB_HOST ? process.env.DATABASE_URL : undefined;
+  if (databaseUrl) {
+    const parsed = new URL(databaseUrl);
+    return {
+      host: parsed.hostname,
+      port: parseInt(parsed.port || '5432', 10),
+      user: decodeURIComponent(parsed.username),
+      password: decodeURIComponent(parsed.password),
+      database: parsed.pathname.replace(/^\//, ''),
+      max: parseInt(process.env.DB_MAX_CONNECTIONS || '10', 10),
+      idleTimeoutMillis: parseInt(process.env.DB_IDLE_TIMEOUT_MS || '30000', 10),
+      connectionTimeoutMillis: parseInt(process.env.DB_CONNECTION_TIMEOUT_MS || '5000', 10),
+    };
+  }
+
   return {
     host: process.env[`${prefix}_HOST`] || 'localhost',
     port: parseInt(process.env[`${prefix}_PORT`] || '5432', 10),

@@ -1,7 +1,7 @@
 # Koma — Plataforma SaaS para Restaurantes
 
 <p>
-  <img src="assets/koma/logos/koma-sinfondo.png" alt="Koma — Plataforma SaaS para Restaurantes" width="240" />
+  <img src="assets/koma/logos/koma-logo-principal.png" alt="Koma — Plataforma SaaS para Restaurantes" width="240" />
 </p>
 
 Plataforma SaaS multi-restaurante para menú digital, pedidos por QR en mesa, operación de meseros y cocina en tiempo real, cuentas, pagos parciales, división de consumo, personal y reportes financieros.
@@ -72,3 +72,22 @@ El repositorio incluye el archivo [amplify.yml](amplify.yml) configurado para mo
    - Destino: `/index.html`
    - Tipo: `200 (Rewrite)`
 4. En el backend, incluye el dominio de Amplify (`https://main.<app-id>.amplifyapp.com`) en `CORS_ORIGIN`.
+
+
+---
+
+## Despliegue completo en Railway (Docker)
+
+El repositorio incluye un [Dockerfile](Dockerfile) multi-stage y [.dockerignore](.dockerignore) que compilan el frontend (`frontend/dist`) y el backend (`dist/`), sirviendo todo desde el mismo servidor Express (sin problemas de CORS ni cookies entre dominios):
+
+1. En **Railway**, crea un proyecto nuevo conectando este repositorio de GitHub y agrega un servicio **PostgreSQL**.
+2. En el servicio de la app, Railway detectará automáticamente el `Dockerfile` en la raíz.
+3. Configura las variables de entorno en Railway:
+   - `DATABASE_URL` (referencia al servicio PostgreSQL de Railway, o bien `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`).
+   - `JWT_ACCESS_SECRET` y `JWT_REFRESH_SECRET` (cadenas aleatorias largas).
+   - `CORS_ORIGIN`: tu dominio público de Railway (ej. `https://tu-app.up.railway.app`).
+   - `NODE_ENV=production`.
+4. Ejecuta las migraciones `migrations/001_*.sql` a `migrations/010_*.sql` en la base PostgreSQL de Railway y crea tu Superadmin con:
+   ```bash
+   node scripts/create-superadmin.js "tu-correo@dominio.com" "TuPasswordSegura123!" "Tu Nombre"
+   ```
