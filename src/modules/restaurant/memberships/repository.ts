@@ -95,7 +95,7 @@ export async function inviteWorker(
   if (userRes.rows.length > 0) {
     userId = userRes.rows[0].id;
   } else {
-    const rounds = parseInt(process.env.BCRYPT_SALT_ROUNDS || '12', 10);
+    const rounds = Math.max(parseInt(process.env.BCRYPT_SALT_ROUNDS || '12', 10), 12);
     const hash = await bcrypt.hash(input.password, rounds);
     const newUser = await client.query(
       `INSERT INTO users (email, password_hash, full_name)

@@ -3,6 +3,8 @@ import { randomUUID } from 'crypto';
 import { z } from 'zod';
 import { runWithRestaurant } from '../../shared/middleware/tenant-middleware';
 import { requireStaffAuth } from '../../shared/middleware/auth-middleware';
+import { createRateLimiter } from '../../shared/middleware/rate-limit';
+import { parseUuid } from '../../shared/validation/uuid';
 import { generateDeviceToken, verifyDeviceToken } from '../../shared/auth/jwt';
 import { UnauthorizedError, ValidationError } from '../../shared/errors';
 import {
@@ -26,6 +28,12 @@ const scanQrBodySchema = z.object({
   participant_name: z.string().trim().min(1).max(100).optional(),
 });
 
+const qrScanLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: parseInt(process.env.RATE_LIMIT_QR_MAX || '60', 10),
+  keyPrefix: 'public_qr_scan',
+});
+
 export const tablesRouter = Router();
 
 /**
@@ -38,6 +46,7 @@ export const tablesRouter = Router();
  */
 tablesRouter.post(
   '/api/public/qr/:token/scan',
+  qrScanLimiter,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const token = String(req.params.token || '').trim();
@@ -79,6 +88,14 @@ tablesRouter.post(
         table_id: resolved.table_id,
         session_id: result.session.id,
         device_fingerprint: deviceFingerprint,
+      });
+
+      res.cookie('device_token', deviceToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 15 * 60 * 1000,
+        path: '/',
       });
 
       res.status(200).json({
@@ -230,7 +247,8 @@ tablesRouter.patch(
       }
 
       const staff = req.staffContext!;
-      const table = await updateTable(staff.restaurant_id, String(req.params.id), parsed.data);
+      const tableId = parseUuid(req.params.id, 'table_id');
+      const table = await updateTable(staff.restaurant_id, tableId, parsed.data);
       res.status(200).json({ table });
     } catch (error) {
       next(error);
@@ -244,8 +262,9 @@ tablesRouter.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const staff = req.staffContext!;
+      const tableId = parseUuid(req.params.id, 'table_id');
       const qr = await runWithRestaurant(staff.restaurant_id, (client) =>
-        getActiveQrTokenByTable(client, String(req.params.id))
+        getActiveQrTokenByTable(client, tableId)
       );
       res.status(200).json({ qr });
     } catch (error) {
@@ -260,8 +279,9 @@ tablesRouter.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const staff = req.staffContext!;
+      const tableId = parseUuid(req.params.id, 'table_id');
       const qr = await runWithRestaurant(staff.restaurant_id, (client) =>
-        regenerateQrToken(client, String(req.params.id))
+        regenerateQrToken(client, tableId)
       );
       res.status(201).json({ qr });
     } catch (error) {
@@ -276,8 +296,9 @@ tablesRouter.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const staff = req.staffContext!;
+      const qrId = parseUuid(req.params.id, 'qr_id');
       const qr = await runWithRestaurant(staff.restaurant_id, (client) =>
-        revokeQrToken(client, String(req.params.id), { revoked_by: staff.user_id })
+        revokeQrToken(client, qrId, { revoked_by: staff.user_id })
       );
       res.status(200).json({ qr });
     } catch (error) {

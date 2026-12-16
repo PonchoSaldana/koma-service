@@ -47,7 +47,7 @@ export async function onboardRestaurant(
     throw new ConflictError('El correo del propietario ya está registrado');
   }
 
-  const rounds = parseInt(process.env.BCRYPT_SALT_ROUNDS || '12', 10);
+  const rounds = Math.max(parseInt(process.env.BCRYPT_SALT_ROUNDS || '12', 10), 12);
   const passwordHash = await bcrypt.hash(input.owner_password, rounds);
   const slug = slugify(input.restaurant_name);
   const verificationToken =

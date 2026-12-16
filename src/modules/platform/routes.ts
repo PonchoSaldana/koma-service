@@ -2,6 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { requireStaffAuth } from '../../shared/middleware/auth-middleware';
 import { ValidationError } from '../../shared/errors';
+import { parseUuid } from '../../shared/validation/uuid';
 import { onboardRestaurant } from '../onboarding/repository';
 import {
   createSubscriptionPlan,
@@ -102,8 +103,9 @@ platformRouter.patch(
         throw new ValidationError('Estado de restaurante inválido');
       }
       const staff = req.staffContext!;
+      const restaurantId = parseUuid(req.params.id, 'restaurant_id');
       const result = await setRestaurantStatusAsPlatform(
-        String(req.params.id),
+        restaurantId,
         parsed.data.status,
         staff.user_id
       );

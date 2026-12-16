@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { ValidationError } from '../../shared/errors';
+import { createRateLimiter } from '../../shared/middleware/rate-limit';
 import { onboardRestaurant, verifyRestaurantEmail } from './repository';
 
 const registerSchema = z.object({
@@ -19,6 +20,12 @@ const verifyEmailSchema = z.object({
   token: z.string().trim().min(16),
 });
 
+const registerLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: parseInt(process.env.RATE_LIMIT_REGISTER_MAX || '10', 10),
+  keyPrefix: 'public_register',
+});
+
 export const onboardingRouter = Router();
 
 /**
@@ -29,6 +36,7 @@ export const onboardingRouter = Router();
  */
 onboardingRouter.post(
   '/api/public/restaurants/register',
+  registerLimiter,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const parsed = registerSchema.safeParse(req.body);

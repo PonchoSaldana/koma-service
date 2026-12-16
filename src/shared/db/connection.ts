@@ -34,11 +34,13 @@ export interface TenantContext {
   restaurantId: string;
 }
 
-/**
- * Crea un pool de conexiones PostgreSQL.
- * Por defecto usa la configuración directa de DB. Si PGBOUNCER está configurado,
- * se puede usar en su lugar para transaction pooling.
- */
+let sharedPool: Pool | null = null;
+let sharedPoolKey: string | null = null;
+
+function getConfigKey(config: DatabaseConfig): string {
+  return `${config.host}:${config.port}:${config.database}:${config.user}`;
+}
+
 export function createPool(config: DatabaseConfig): Pool {
   return new Pool({
     host: config.host,
@@ -53,39 +55,52 @@ export function createPool(config: DatabaseConfig): Pool {
 }
 
 /**
- * Ejecuta una consulta SQL simple (sin transacción).
- * Nota: Para operaciones de tenant, usar `withTenantContext` o `withTransaction`.
+ * Devuelve un Pool singleton reutilizable para evitar crear y destruir conexiones en cada consulta.
  */
-export async function query(text: string, params?: unknown[]): Promise<QueryResult> {
-  const pool = createPool(dbConfig);
-  try {
-    return await pool.query(text, params);
-  } finally {
-    await pool.end();
+export function getSharedPool(): Pool {
+  const currentConfig = buildConfigFromEnv('DB');
+  const key = getConfigKey(currentConfig);
+  if (!sharedPool || sharedPoolKey !== key) {
+    if (sharedPool) {
+      sharedPool.end().catch(() => {});
+    }
+    sharedPool = createPool(currentConfig);
+    sharedPoolKey = key;
+  }
+  return sharedPool;
+}
+
+export async function closeSharedPool(): Promise<void> {
+  if (sharedPool) {
+    const toClose = sharedPool;
+    sharedPool = null;
+    sharedPoolKey = null;
+    await toClose.end();
   }
 }
 
 /**
+ * Ejecuta una consulta SQL simple (sin transacción).
+ * Nota: Para operaciones de tenant, usar `withTenantContext` o `withTransaction`.
+ */
+export async function query(text: string, params?: unknown[]): Promise<QueryResult> {
+  return getSharedPool().query(text, params);
+}
+
+/**
  * Ejecuta una función dentro de una transacción con contexto de tenant establecido.
- * El contexto se configura con SET LOCAL app.current_restaurant_id al inicio de la
- * transacción y se descarta automáticamente al hacer COMMIT/ROLLBACK, lo cual es
- * seguro para usar con PgBouncer en modo transacción.
- *
- * @param restaurantId - UUID del restaurante (contexto de tenant)
- * @param fn - Función que recibe un PoolClient y devuelve una promesa
- * @returns El resultado de la función
+ * El contexto se configura con set_config(..., true) al inicio de la transacción y se
+ * descarta automáticamente al hacer COMMIT/ROLLBACK, seguro para PgBouncer en modo transacción.
  */
 export async function withTenantContext<T>(
   restaurantId: string,
   fn: (client: PoolClient) => Promise<T>
 ): Promise<T> {
-  const pool = createPool(dbConfig);
-  const client = await pool.connect();
+  const client = await getSharedPool().connect();
 
   try {
     await client.query('BEGIN');
 
-    // Establecer contexto de tenant para esta transacción (local a la transacción)
     await client.query(
       "SELECT set_config('app.current_restaurant_id', $1, true)",
       [restaurantId]
@@ -96,13 +111,10 @@ export async function withTenantContext<T>(
     await client.query('COMMIT');
     return result;
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => {
-      // Ignorar errores en el rollback
-    });
+    await client.query('ROLLBACK').catch(() => {});
     throw error;
   } finally {
     client.release();
-    await pool.end();
   }
 }
 
@@ -113,8 +125,7 @@ export async function withTenantContext<T>(
 export async function withTransaction<T>(
   fn: (client: PoolClient) => Promise<T>
 ): Promise<T> {
-  const pool = createPool(dbConfig);
-  const client = await pool.connect();
+  const client = await getSharedPool().connect();
 
   try {
     await client.query('BEGIN');
@@ -122,29 +133,24 @@ export async function withTransaction<T>(
     await client.query('COMMIT');
     return result;
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => {
-      // Ignorar errores en el rollback
-    });
+    await client.query('ROLLBACK').catch(() => {});
     throw error;
   } finally {
     client.release();
-    await pool.end();
   }
 }
 
-/**
- * Verifica que el contexto de tenant esté establecido en la sesión/transacción actual.
- * Útil para depuración y pruebas de aislamiento.
- */
 export async function assertTenantContext(client: PoolClient): Promise<string | null> {
   const result = await client.query(
-    "SELECT current_setting('app.current_restaurant_id', true) AS restaurant_id"
+    "SELECT NULLIF(current_setting('app.current_restaurant_id', true), '') AS restaurant_id"
   );
   return result.rows[0]?.restaurant_id || null;
 }
 
 export default {
   createPool,
+  getSharedPool,
+  closeSharedPool,
   query,
   withTenantContext,
   withTransaction,

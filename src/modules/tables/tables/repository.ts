@@ -1,7 +1,7 @@
 import { PoolClient } from 'pg';
 import { withTenantContext, assertTenantContext, withTransaction } from '../../../shared/db/connection';
 import { runWithRestaurant } from '../../../shared/middleware/tenant-middleware';
-import { NotFoundError, ValidationError, ConflictError } from '../../../shared/errors';
+import { NotFoundError, ValidationError, ConflictError, ForbiddenError } from '../../../shared/errors';
 
 export interface Table {
   id: string;
@@ -168,6 +168,23 @@ export async function createTableClient(client: PoolClient, input: CreateTableIn
   const ctx = await assertTenantContext(client);
   if (!ctx) {
     throw new Error('Contexto de tenant no establecido');
+  }
+
+  // Verificar límite del plan (max_tables, HU-7.1)
+  const limitRes = await client.query(
+    `SELECT p.max_tables,
+            (SELECT COUNT(*) FROM tables t WHERE t.restaurant_id = $1)::int AS current_tables
+     FROM subscriptions s
+     JOIN subscription_plans p ON p.id = s.plan_id
+     WHERE s.restaurant_id = $1
+     LIMIT 1`,
+    [ctx]
+  );
+  if (limitRes.rows.length > 0 && limitRes.rows[0].max_tables !== null) {
+    const { max_tables, current_tables } = limitRes.rows[0];
+    if (current_tables >= max_tables) {
+      throw new ForbiddenError(`Límite de mesas del plan alcanzado (${max_tables})`);
+    }
   }
 
   const existing = await client.query(

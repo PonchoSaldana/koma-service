@@ -1,6 +1,6 @@
 import { PoolClient } from 'pg';
 import { assertTenantContext } from '../../shared/db/connection';
-import { NotFoundError } from '../../shared/errors';
+import { ForbiddenError, NotFoundError, ValidationError } from '../../shared/errors';
 
 export interface MenuCategory {
   id: string;
@@ -168,6 +168,23 @@ export async function createProduct(
 ): Promise<Product> {
   const ctx = await requireCtx(client);
 
+  // Verificar límite del plan (max_products, HU-7.1)
+  const limitRes = await client.query(
+    `SELECT p.max_products,
+            (SELECT COUNT(*) FROM products pr WHERE pr.restaurant_id = $1)::int AS current_products
+     FROM subscriptions s
+     JOIN subscription_plans p ON p.id = s.plan_id
+     WHERE s.restaurant_id = $1
+     LIMIT 1`,
+    [ctx]
+  );
+  if (limitRes.rows.length > 0 && limitRes.rows[0].max_products !== null) {
+    const { max_products, current_products } = limitRes.rows[0];
+    if (current_products >= max_products) {
+      throw new ForbiddenError(`Límite de productos del plan alcanzado (${max_products})`);
+    }
+  }
+
   if (input.category_id) {
     const catCheck = await client.query(
       `SELECT id FROM menu_categories WHERE id = $1 AND restaurant_id = $2`,
@@ -326,4 +343,40 @@ export async function setProductAvailability(
   isAvailable: boolean
 ): Promise<Product> {
   return updateProduct(client, id, { is_available: isAvailable });
+}
+
+/**
+ * Registra el costo vigente de un producto en product_cost_history (D11),
+ * cerrando el registro previo sin sobrescribir el historial.
+ */
+export async function recordProductCost(
+  client: PoolClient,
+  productId: string,
+  input: { cost_amount: number; source?: string; created_by: string }
+) {
+  const ctx = await requireCtx(client);
+  if (!Number.isFinite(input.cost_amount) || input.cost_amount < 0) {
+    throw new ValidationError('El costo del producto debe ser mayor o igual a 0');
+  }
+
+  await getProductById(client, productId);
+
+  const restRes = await client.query(`SELECT currency FROM restaurants WHERE id = $1`, [ctx]);
+  const currency = restRes.rows[0]?.currency || 'MXN';
+
+  await client.query(
+    `UPDATE product_cost_history
+     SET effective_to = NOW(), updated_at = NOW()
+     WHERE restaurant_id = $1 AND product_id = $2 AND effective_to IS NULL`,
+    [ctx, productId]
+  );
+
+  const res = await client.query(
+    `INSERT INTO product_cost_history (restaurant_id, product_id, cost_amount, currency, source, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id, restaurant_id, product_id, cost_amount, currency, effective_from, effective_to, source, created_by, created_at`,
+    [ctx, productId, input.cost_amount, currency, input.source || 'ajuste_manual', input.created_by]
+  );
+
+  return res.rows[0];
 }

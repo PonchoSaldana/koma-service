@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { runWithRestaurant } from '../../shared/middleware/tenant-middleware';
 import { requireClientAuth, requireStaffAuth } from '../../shared/middleware/auth-middleware';
 import { UnauthorizedError, ValidationError } from '../../shared/errors';
+import { parseUuid } from '../../shared/validation/uuid';
 import { emitTenantEvent } from '../../shared/realtime/sse';
 import { isParticipantActive } from '../tables/participants/repository';
 import {
@@ -129,8 +130,9 @@ billsRouter.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const staff = req.staffContext!;
+      const sessionId = parseUuid(req.params.sessionId, 'session_id');
       const bill = await runWithRestaurant(staff.restaurant_id, (client) =>
-        getOrCreateBillForSession(client, String(req.params.sessionId), staff.user_id)
+        getOrCreateBillForSession(client, sessionId, staff.user_id)
       );
       res.status(200).json({ bill });
     } catch (error) {
@@ -145,8 +147,9 @@ billsRouter.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const staff = req.staffContext!;
+      const billId = parseUuid(req.params.billId, 'bill_id');
       const bill = await runWithRestaurant(staff.restaurant_id, (client) =>
-        getBillById(client, String(req.params.billId))
+        getBillById(client, billId)
       );
       res.status(200).json({ bill });
     } catch (error) {
@@ -166,8 +169,9 @@ billsRouter.post(
       }
 
       const staff = req.staffContext!;
+      const billId = parseUuid(req.params.billId, 'bill_id');
       const result = await runWithRestaurant(staff.restaurant_id, (client) =>
-        recordPayment(client, String(req.params.billId), {
+        recordPayment(client, billId, {
           ...parsed.data,
           processed_by: staff.user_id,
         })
@@ -200,8 +204,9 @@ billsRouter.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const staff = req.staffContext!;
+      const billId = parseUuid(req.params.billId, 'bill_id');
       const bill = await runWithRestaurant(staff.restaurant_id, (client) =>
-        closeBillAndSession(client, String(req.params.billId), staff.user_id)
+        closeBillAndSession(client, billId, staff.user_id)
       );
 
       emitTenantEvent(
@@ -256,8 +261,9 @@ billsRouter.post(
       }
 
       const staff = req.staffContext!;
+      const paymentId = parseUuid(req.params.paymentId, 'payment_id');
       const refund = await runWithRestaurant(staff.restaurant_id, (client) =>
-        recordRefund(client, String(req.params.paymentId), {
+        recordRefund(client, paymentId, {
           ...parsed.data,
           created_by: staff.user_id,
         })

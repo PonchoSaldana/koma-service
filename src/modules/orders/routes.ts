@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { runWithRestaurant } from '../../shared/middleware/tenant-middleware';
 import { requireClientAuth, requireStaffAuth } from '../../shared/middleware/auth-middleware';
 import { UnauthorizedError, ValidationError } from '../../shared/errors';
+import { parseUuid } from '../../shared/validation/uuid';
 import { emitTenantEvent, registerSseClient } from '../../shared/realtime/sse';
 import { isParticipantActive } from '../tables/participants/repository';
 import {
@@ -181,8 +182,9 @@ ordersRouter.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const staff = req.staffContext!;
+      const orderId = parseUuid(req.params.id, 'order_id');
       const order = await runWithRestaurant(staff.restaurant_id, (client) =>
-        approveOrder(client, String(req.params.id), staff.user_id)
+        approveOrder(client, orderId, staff.user_id)
       );
 
       emitTenantEvent(
@@ -210,8 +212,9 @@ ordersRouter.patch(
       }
 
       const staff = req.staffContext!;
+      const orderId = parseUuid(req.params.id, 'order_id');
       const order = await runWithRestaurant(staff.restaurant_id, (client) =>
-        transitionOrderStatus(client, String(req.params.id), parsed.data.status, staff.user_id)
+        transitionOrderStatus(client, orderId, parsed.data.status, staff.user_id)
       );
 
       emitTenantEvent(
@@ -239,8 +242,9 @@ ordersRouter.post(
       }
 
       const staff = req.staffContext!;
+      const orderId = parseUuid(req.params.id, 'order_id');
       const order = await runWithRestaurant(staff.restaurant_id, (client) =>
-        cancelOrder(client, String(req.params.id), {
+        cancelOrder(client, orderId, {
           cancelled_by: staff.user_id,
           actor_role: staff.role,
           reason: parsed.data.reason,

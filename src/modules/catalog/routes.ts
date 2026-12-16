@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { runWithRestaurant } from '../../shared/middleware/tenant-middleware';
 import { requireClientAuth, requireStaffAuth } from '../../shared/middleware/auth-middleware';
 import { UnauthorizedError, ValidationError } from '../../shared/errors';
+import { parseUuid } from '../../shared/validation/uuid';
 import { isParticipantActive } from '../tables/participants/repository';
 import { emitTenantEvent } from '../../shared/realtime/sse';
 import {
@@ -10,6 +11,7 @@ import {
   createProduct,
   listCategories,
   listProducts,
+  recordProductCost,
   setProductAvailability,
   updateCategory,
   updateProduct,
@@ -23,6 +25,14 @@ const categoryCreateSchema = z.object({
 
 const categoryUpdateSchema = categoryCreateSchema.partial();
 
+const safeImageUrlSchema = z
+  .string()
+  .trim()
+  .refine(
+    (u) => u.startsWith('https://') || u.startsWith('http://') || u.startsWith('/'),
+    'La URL de imagen debe iniciar con https://, http:// o /'
+  );
+
 const productCreateSchema = z.object({
   category_id: z.string().uuid().nullable().optional(),
   name: z.string().trim().min(1).max(180),
@@ -30,8 +40,13 @@ const productCreateSchema = z.object({
   price: z.number().nonnegative(),
   tax_rate: z.number().min(0).max(1).optional(),
   is_available: z.boolean().optional(),
-  image_url: z.string().url().nullable().optional(),
+  image_url: safeImageUrlSchema.nullable().optional(),
   sort_order: z.number().int().min(0).optional(),
+});
+
+const productCostSchema = z.object({
+  cost_amount: z.number().nonnegative(),
+  source: z.string().trim().min(2).max(50).optional(),
 });
 
 const productUpdateSchema = productCreateSchema.partial();
@@ -54,7 +69,9 @@ catalogRouter.get(
     try {
       const ctx = req.clientContext!;
       const search = typeof req.query.search === 'string' ? req.query.search : undefined;
-      const categoryId = typeof req.query.category_id === 'string' ? req.query.category_id : undefined;
+      const categoryId = typeof req.query.category_id === 'string' && req.query.category_id.length > 0
+        ? parseUuid(req.query.category_id, 'category_id')
+        : undefined;
 
       const data = await runWithRestaurant(ctx.restaurant_id, async (client) => {
         const active = await isParticipantActive(client, ctx.session_id, ctx.device_fingerprint);
@@ -129,8 +146,9 @@ catalogRouter.patch(
       }
 
       const staff = req.staffContext!;
+      const categoryId = parseUuid(req.params.id, 'category_id');
       const category = await runWithRestaurant(staff.restaurant_id, (client) =>
-        updateCategory(client, String(req.params.id), parsed.data)
+        updateCategory(client, categoryId, parsed.data)
       );
       res.status(200).json({ category });
     } catch (error) {
@@ -150,7 +168,9 @@ catalogRouter.get(
     try {
       const staff = req.staffContext!;
       const search = typeof req.query.search === 'string' ? req.query.search : undefined;
-      const categoryId = typeof req.query.category_id === 'string' ? req.query.category_id : undefined;
+      const categoryId = typeof req.query.category_id === 'string' && req.query.category_id.length > 0
+        ? parseUuid(req.query.category_id, 'category_id')
+        : undefined;
 
       const products = await runWithRestaurant(staff.restaurant_id, (client) =>
         listProducts(client, { onlyAvailable: false, search, categoryId })
@@ -194,8 +214,9 @@ catalogRouter.patch(
       }
 
       const staff = req.staffContext!;
+      const productId = parseUuid(req.params.id, 'product_id');
       const product = await runWithRestaurant(staff.restaurant_id, (client) =>
-        updateProduct(client, String(req.params.id), parsed.data)
+        updateProduct(client, productId, parsed.data)
       );
       res.status(200).json({ product });
     } catch (error) {
@@ -215,8 +236,9 @@ catalogRouter.patch(
       }
 
       const staff = req.staffContext!;
+      const productId = parseUuid(req.params.id, 'product_id');
       const product = await runWithRestaurant(staff.restaurant_id, (client) =>
-        setProductAvailability(client, String(req.params.id), parsed.data.is_available)
+        setProductAvailability(client, productId, parsed.data.is_available)
       );
 
       emitTenantEvent(staff.restaurant_id, 'product.availability_changed', {
@@ -225,6 +247,31 @@ catalogRouter.patch(
       });
 
       res.status(200).json({ product });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+catalogRouter.post(
+  '/api/admin/products/:id/cost',
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = productCostSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ValidationError('Datos de costo inválidos');
+      }
+
+      const staff = req.staffContext!;
+      const productId = parseUuid(req.params.id, 'product_id');
+      const costEntry = await runWithRestaurant(staff.restaurant_id, (client) =>
+        recordProductCost(client, productId, {
+          ...parsed.data,
+          created_by: staff.user_id,
+        })
+      );
+      res.status(201).json({ cost: costEntry });
     } catch (error) {
       next(error);
     }

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { runWithRestaurant } from '../../../shared/middleware/tenant-middleware';
 import { requireStaffAuth } from '../../../shared/middleware/auth-middleware';
 import { ValidationError } from '../../../shared/errors';
+import { parseUuid } from '../../../shared/validation/uuid';
 import { inviteWorker, listWorkers, updateWorkerMembership } from './repository';
 
 const inviteSchema = z.object({
@@ -65,8 +66,9 @@ workersRouter.patch(
       }
 
       const staff = req.staffContext!;
+      const membershipId = parseUuid(req.params.id, 'membership_id');
       const worker = await runWithRestaurant(staff.restaurant_id, (client) =>
-        updateWorkerMembership(client, String(req.params.id), {
+        updateWorkerMembership(client, membershipId, {
           ...parsed.data,
           updated_by: staff.user_id,
         })

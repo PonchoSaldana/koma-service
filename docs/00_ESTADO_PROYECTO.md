@@ -1,19 +1,18 @@
 # Estado del Proyecto — SaaS de Restaurantes
 
 **Fecha:** 15 de diciembre de 2026  
-**Sprint actual:** Sprint 9 — Onboarding SaaS (D2), trabajadores, planes y panel plataforma (**COMPLETADO**)  
-**Versión:** 1.7.0 (Backend MVP completo — Sprints 1–9 verificados contra PostgreSQL 18.1)
+**Sprint actual:** Auditoría y endurecimiento de seguridad (`web-security-guard`) (**COMPLETADO**)  
+**Versión:** 1.8.0 (Backend MVP completo y endurecido — 54/54 pruebas aprobadas)
 
 ---
 
 ## Resumen ejecutivo
 
-Se completaron y verificaron los **Sprints 1 al 9 (backend completo del MVP)** contra PostgreSQL 18.1 real en Windows:
+Se completó y verificó el **backend completo del MVP** incluyendo endurecimiento de seguridad (`web-security-guard`) contra PostgreSQL 18.1 real en Windows:
 - `docker-compose.yml` validado con Docker Desktop `29.10.2` (puertos configurables `5433`/`6433`).
 - Compilación TypeScript (`npx tsc --noEmit`) **sin errores**.
 - 6 migraciones SQL ejecutadas limpiamente desde cero sobre `saas_restaurants` (`001`–`006`) con `FORCE ROW LEVEL SECURITY` en todas las tablas multi-tenant (D10).
-- Suite completa de pruebas (`npm test`): **7/7 suites, 49/49 pruebas aprobadas** usando el rol real `saas_app` (sin `SUPERUSER` ni `BYPASSRLS`).
-- Módulos activos y probados: onboarding self-registration + verificación de email (D2), panel SaaS (`platform_admin`), planes y límites (`max_workers`), trabajadores/membresías, autenticación de personal, mesas/QR, sesiones multi-participante (D13), menú digital, pedidos con snapshots (D3), aprobación del mesero (D7), cancelación auditada (D6), notificaciones SSE (D8), cuentas/pagos parciales idempotentes (D4), propinas (D5), división de cuenta (D12), reembolsos, reportes financieros D11 y auditoría.
+- Suite completa de pruebas (`npm test`): **8/8 suites, 54/54 pruebas aprobadas** usando el rol real `saas_app` (sin `SUPERUSER` ni `BYPASSRLS`), incluyendo pruebas HTTP End-to-End de cabeceras, cookies `HttpOnly`, validación UUID/URL, rate limiting, `restaurant_settings` y `cost_snapshot`.
 - Repositorio sincronizado en GitHub privado: `https://github.com/PonchoSaldana/saas-restaurantes` (rama `main`).
 
 ---

@@ -139,7 +139,19 @@
 5. `tests/isolation/multi-tenant-isolation.test.ts`: corregido error de sintaxis, orden de inserción de `roles`, creación de `table_sessions` antes de `orders`, separación de `adminPool` (seed/cleanup) y `appPool` (`saas_app`, pruebas RLS reales), y verificación explícita de `rolbypassrls = false` y `relforcerowsecurity = true`.
 6. `.gitignore` creado y repositorio sincronizado con `https://github.com/PonchoSaldana/saas-restaurantes` (`main`).
 
-**Siguiente paso:** Sprint 10 — Frontend MVP (PWA móvil para cliente + paneles de mesero, cocina, administración y SaaS) o pruebas piloto E2E sobre la API completa.
+**Siguiente paso:** Sprint 10 — Frontend MVP (PWA móvil para cliente + paneles de mesero, cocina, administración y SaaS).
+
+## Endurecimiento de seguridad (`web-security-guard`) y cierre de brechas de auditoría (15 de diciembre de 2026)
+
+1. `src/shared/db/connection.ts`: pool singleton reutilizable (`getSharedPool`, `closeSharedPool`) en lugar de crear/destruir un `Pool` en cada consulta.
+2. `src/app.ts`: cabeceras explícitas Helmet (`Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `HSTS`), bloqueo de `CORS_ORIGIN=*`, sin fuga de stack traces.
+3. `src/shared/middleware/rate-limit.ts` y `src/shared/validation/uuid.ts`: rate limiting por IP en `/api/auth/login`, `/api/public/restaurants/register` y `/api/public/qr/:token/scan`; validación UUID (`400` en lugar de `500`).
+4. `src/shared/middleware/auth-middleware.ts`, `src/modules/auth/routes.ts` y `src/modules/tables/routes.ts`: cookies `HttpOnly; SameSite=Strict` (`staff_token` y `device_token`), `POST /api/auth/logout`, y bloqueo de login (`403`) si el restaurante está `pending`, `suspended` o `cancelled`.
+5. `src/modules/onboarding/repository.ts` y `src/modules/restaurant/memberships/repository.ts`: `bcrypt` con costo mínimo `>= 12`.
+6. `src/modules/restaurant/settings/routes.ts` (NUEVO): `GET/PATCH /api/admin/restaurant` y `GET/PATCH /api/admin/settings` (HU-5.2).
+7. `src/modules/tables/tables/repository.ts`, `src/modules/catalog/repository.ts` y `src/modules/orders/repository.ts`: límites de plan `max_tables` y `max_products` (HU-7.1), bloqueo de URLs `javascript:`/`data:` en `image_url`/`logo_url`, `POST /api/admin/products/:id/cost` (`product_cost_history`) y copia automática hacia `order_items.cost_snapshot` (D11).
+8. `tests/security/security-and-http.test.ts` (NUEVO): 5 pruebas HTTP reales end-to-end.
+9. Resultado: `npx tsc --noEmit` (**0 errores**) y `npm test` (**8/8 suites, 54/54 pruebas aprobadas**).
 
 ## Sprint 9 — Onboarding SaaS (D2), trabajadores, planes y panel plataforma (15 de diciembre de 2026)
 

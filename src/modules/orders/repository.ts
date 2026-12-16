@@ -186,6 +186,7 @@ export async function createOrder(
     line_total: number;
     quantity: number;
     notes: string | null;
+    cost_snapshot: number | null;
   }> = [];
 
   let orderSubtotal = 0;
@@ -198,9 +199,16 @@ export async function createOrder(
     }
 
     const prodRes = await client.query(
-      `SELECT id, name, description, price, tax_rate, is_available
-       FROM products
-       WHERE id = $1 AND restaurant_id = $2`,
+      `SELECT p.id, p.name, p.description, p.price, p.tax_rate, p.is_available,
+              (SELECT c.cost_amount
+               FROM product_cost_history c
+               WHERE c.restaurant_id = p.restaurant_id
+                 AND c.product_id = p.id
+                 AND c.effective_to IS NULL
+               ORDER BY c.effective_from DESC
+               LIMIT 1) AS current_cost
+       FROM products p
+       WHERE p.id = $1 AND p.restaurant_id = $2`,
       [item.product_id, ctx]
     );
     if (prodRes.rows.length === 0) {
@@ -245,6 +253,7 @@ export async function createOrder(
       line_total: lineTotal,
       quantity: item.quantity,
       notes: item.notes ?? null,
+      cost_snapshot: product.current_cost !== null && product.current_cost !== undefined ? Number(product.current_cost) : null,
     });
   }
 
@@ -277,11 +286,11 @@ export async function createOrder(
     const itemRes = await client.query(
       `INSERT INTO order_items (
          order_id, product_id, product_name, product_description,
-         unit_price, tax_rate, tax_amount, discount_amount, quantity, notes, status
+         unit_price, tax_rate, tax_amount, discount_amount, quantity, cost_snapshot, notes, status
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8, $9, 'active')
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8, $9, $10, 'active')
        RETURNING id, order_id, product_id, product_name, product_description,
-                 unit_price, tax_rate, tax_amount, discount_amount, quantity, notes, status, created_at, updated_at`,
+                 unit_price, tax_rate, tax_amount, discount_amount, quantity, cost_snapshot, notes, status, created_at, updated_at`,
       [
         order.id,
         s.product_id,
@@ -291,6 +300,7 @@ export async function createOrder(
         s.tax_rate,
         s.tax_amount,
         s.quantity,
+        s.cost_snapshot,
         s.notes,
       ]
     );

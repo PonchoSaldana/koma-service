@@ -3,11 +3,18 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { query } from '../../shared/db/connection';
 import { generateStaffToken, StaffRole } from '../../shared/auth/staff-jwt';
+import { createRateLimiter } from '../../shared/middleware/rate-limit';
 import { ForbiddenError, UnauthorizedError, ValidationError } from '../../shared/errors';
 
 const loginSchema = z.object({
   email: z.string().trim().email(),
   password: z.string().min(1),
+});
+
+const loginRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: () => parseInt(process.env.RATE_LIMIT_LOGIN_MAX || '20', 10),
+  keyPrefix: 'auth_login',
 });
 
 export const authRouter = Router();
@@ -17,71 +24,97 @@ export const authRouter = Router();
  * Autentica a un usuario de restaurante con email + password (bcrypt).
  * El restaurant_id y rol se resuelven exclusivamente desde la BD mediante
  * app.get_user_memberships(), nunca desde el navegador (AGENTS.md regla 5).
+ * Emite cookie HttpOnly + SameSite=Strict además del token de respuesta.
  */
-authRouter.post('/api/auth/login', async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const parsed = loginSchema.safeParse(req.body);
-    if (!parsed.success) {
-      throw new ValidationError('Credenciales inválidas');
-    }
+authRouter.post(
+  '/api/auth/login',
+  loginRateLimiter,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = loginSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ValidationError('Credenciales inválidas');
+      }
 
-    const email = parsed.data.email.toLowerCase();
-    const password = parsed.data.password;
+      const email = parsed.data.email.toLowerCase();
+      const password = parsed.data.password;
 
-    const userRes = await query(
-      `SELECT id, email, password_hash, full_name, deleted_at
-       FROM users
-       WHERE LOWER(email) = $1
-       LIMIT 1`,
-      [email]
-    );
+      const userRes = await query(
+        `SELECT id, email, password_hash, full_name, deleted_at
+         FROM users
+         WHERE LOWER(email) = $1
+         LIMIT 1`,
+        [email]
+      );
 
-    if (userRes.rows.length === 0 || userRes.rows[0].deleted_at) {
-      throw new UnauthorizedError('Email o contraseña incorrectos');
-    }
+      if (userRes.rows.length === 0 || userRes.rows[0].deleted_at) {
+        throw new UnauthorizedError('Email o contraseña incorrectos');
+      }
 
-    const user = userRes.rows[0];
-    const valid = await bcrypt.compare(password, user.password_hash);
-    if (!valid) {
-      throw new UnauthorizedError('Email o contraseña incorrectos');
-    }
+      const user = userRes.rows[0];
+      const valid = await bcrypt.compare(password, user.password_hash);
+      if (!valid) {
+        throw new UnauthorizedError('Email o contraseña incorrectos');
+      }
 
-    const membershipsRes = await query(
-      `SELECT restaurant_id, restaurant_name, restaurant_status, role_name
-       FROM app.get_user_memberships($1)`,
-      [user.id]
-    );
+      const membershipsRes = await query(
+        `SELECT restaurant_id, restaurant_name, restaurant_status, role_name
+         FROM app.get_user_memberships($1)`,
+        [user.id]
+      );
 
-    if (membershipsRes.rows.length === 0) {
-      throw new ForbiddenError('El usuario no tiene una membresía activa en ningún restaurante');
-    }
+      if (membershipsRes.rows.length === 0) {
+        throw new ForbiddenError('El usuario no tiene una membresía activa en ningún restaurante');
+      }
 
-    const primary = membershipsRes.rows[0];
-    const staffToken = generateStaffToken({
-      user_id: user.id,
-      restaurant_id: primary.restaurant_id,
-      role: primary.role_name as StaffRole,
-      email: user.email,
-    });
+      const primary = membershipsRes.rows[0];
 
-    res.status(200).json({
-      access_token: staffToken,
-      user: {
-        id: user.id,
+      if (primary.restaurant_status === 'pending') {
+        throw new ForbiddenError('Debes verificar tu correo electrónico antes de operar el restaurante');
+      }
+      if (primary.restaurant_status === 'suspended' || primary.restaurant_status === 'cancelled') {
+        throw new ForbiddenError('El restaurante se encuentra suspendido o cancelado');
+      }
+
+      const staffToken = generateStaffToken({
+        user_id: user.id,
+        restaurant_id: primary.restaurant_id,
+        role: primary.role_name as StaffRole,
         email: user.email,
-        full_name: user.full_name,
-      },
-      restaurant: {
-        id: primary.restaurant_id,
-        name: primary.restaurant_name,
-        status: primary.restaurant_status,
-        role: primary.role_name,
-      },
-      memberships: membershipsRes.rows,
-    });
-  } catch (error) {
-    next(error);
+      });
+
+      res.cookie('staff_token', staffToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 15 * 60 * 1000,
+        path: '/',
+      });
+
+      res.status(200).json({
+        access_token: staffToken,
+        user: {
+          id: user.id,
+          email: user.email,
+          full_name: user.full_name,
+        },
+        restaurant: {
+          id: primary.restaurant_id,
+          name: primary.restaurant_name,
+          status: primary.restaurant_status,
+          role: primary.role_name,
+        },
+        memberships: membershipsRes.rows,
+      });
+    } catch (error) {
+      next(error);
+    }
   }
+);
+
+authRouter.post('/api/auth/logout', (_req: Request, res: Response) => {
+  res.clearCookie('staff_token', { path: '/' });
+  res.status(200).json({ ok: true });
 });
 
 export default authRouter;
