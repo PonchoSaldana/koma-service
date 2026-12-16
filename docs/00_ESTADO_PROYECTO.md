@@ -1,5 +1,6 @@
-# Estado del Proyecto — SaaS de Restaurantes
+# Estado del Proyecto — Koma (SaaS de Restaurantes)
 
+**Plataforma:** Koma  
 **Fecha:** 15 de diciembre de 2026  
 **Sprint actual:** Auditoría y endurecimiento de seguridad (`web-security-guard`) (**COMPLETADO**)  
 **Versión:** 1.8.0 (Backend MVP completo y endurecido — 54/54 pruebas aprobadas)

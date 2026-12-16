@@ -1,4 +1,10 @@
-# Paquete de planeación — SaaS de restaurantes
+# Koma — Plataforma SaaS de Restaurantes
+
+Plataforma SaaS multi-restaurante para menú digital, pedidos por QR, gestión de mesas, cuentas, pagos, personal, cocina y reportes.
+
+- **Identidad y logos:** colocar archivos de marca en `assets/koma/logos/`.
+- **Backend:** Node.js + TypeScript + Express + PostgreSQL con RLS + `FORCE RLS` (`src/`, `migrations/`).
+- **Documentación:** `docs/` y `AGENTS.md`.
 
 ## Cómo usarlo con OpenCode y NVIDIA Nemotron
 

@@ -139,7 +139,13 @@
 5. `tests/isolation/multi-tenant-isolation.test.ts`: corregido error de sintaxis, orden de inserción de `roles`, creación de `table_sessions` antes de `orders`, separación de `adminPool` (seed/cleanup) y `appPool` (`saas_app`, pruebas RLS reales), y verificación explícita de `rolbypassrls = false` y `relforcerowsecurity = true`.
 6. `.gitignore` creado y repositorio sincronizado con `https://github.com/PonchoSaldana/saas-restaurantes` (`main`).
 
-**Siguiente paso:** Sprint 10 — Frontend MVP (PWA móvil para cliente + paneles de mesero, cocina, administración y SaaS).
+**Siguiente paso:** Sprint 10 — Frontend MVP de **Koma** (PWA móvil para cliente + paneles de mesero, cocina, administración y SaaS), integrando los logos en `assets/koma/logos/`.
+
+## Identidad de marca y skills de diseño (15 de diciembre de 2026)
+
+1. Nombre oficial de la plataforma definido como **Koma** en `docs/01_VISION_Y_PRODUCTO.md`, `docs/00_ESTADO_PROYECTO.md`, `README.md` y `docs/12_BITACORA_CAMBIOS.md`.
+2. Carpeta de logotipos creada en `assets/koma/logos/` con guía en `assets/koma/logos/README.md`.
+3. Skills globales instalados en `C:\Users\Alfonso\.gemini\config\skills\`: `frontend-design`, `ui-ux-pro-max`, `motionsites-web-builder`, `web-security-guard` y `antigravity-design-expert` (descargado directamente desde `zansued/antigravity-agent-vault`).
 
 ## Endurecimiento de seguridad (`web-security-guard`) y cierre de brechas de auditoría (15 de diciembre de 2026)
 

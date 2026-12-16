@@ -1,7 +1,7 @@
-# Visión del producto
+# Visión del producto — Koma
 
 ## Descripción
-Plataforma SaaS multi-restaurante para digitalizar el menú y simplificar la operación en salón mediante códigos QR por mesa. El sistema conecta clientes, personal, cocina y administración.
+**Koma** es una plataforma SaaS multi-restaurante para digitalizar el menú y simplificar la operación en salón mediante códigos QR por mesa. El sistema conecta clientes, personal, cocina y administración.
 
 ## Clientes objetivo
 Restaurantes pequeños y medianos que quieren ofrecer menú digital y gestionar pedidos desde las mesas sin depender de una aplicación que el cliente tenga que instalar.
