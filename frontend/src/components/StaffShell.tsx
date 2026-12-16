@@ -35,8 +35,8 @@ export function StaffShell({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-30 border-b border-[#E5E4E0] bg-[#F9F8F6]/95 backdrop-blur-md">
         <div className="mx-auto max-w-7xl px-4 py-2.5 sm:px-6 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-4">
-            <Link to="/" className="flex items-center gap-2">
-              <KomaLogo variant="principal" className="h-12 w-auto object-contain" />
+            <Link to="/" className="flex items-center overflow-hidden">
+              <KomaLogo variant="principal" className="h-18 -my-3 w-auto object-contain" />
             </Link>
             {restaurant && (
               <div className="hidden sm:block border-l border-[#E5E4E0] pl-4">

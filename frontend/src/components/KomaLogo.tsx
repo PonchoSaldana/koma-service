@@ -14,7 +14,7 @@ const LOGO_MAP: Record<NonNullable<KomaLogoProps['variant']>, string> = {
 
 export function KomaLogo({
   variant = 'principal',
-  className = 'h-14 w-auto object-contain',
+  className = 'h-20 w-auto object-contain',
   alt = 'Koma — Software para Restaurantes',
 }: KomaLogoProps) {
   return <img src={LOGO_MAP[variant]} alt={alt} className={className} />;

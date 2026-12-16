@@ -3,12 +3,10 @@ import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import {
   QrCode,
-  ChefHat,
   Receipt,
   ShieldCheck,
   ArrowRight,
   Smartphone,
-  Clock,
   CheckCircle2,
   Flame,
   Users,
@@ -43,16 +41,16 @@ export function LandingPage() {
 
   return (
     <div ref={heroRef} className="min-h-screen bg-[#FFFFFF] text-[#18181B]">
-      {/* Header con logo principal sin fondo en tamaño protagonista */}
-      <header className="sticky top-0 z-30 border-b border-[#E5E4E0] bg-[#FFFFFF]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2.5 sm:px-6">
+      {/* Header con logo principal grande y limpio */}
+      <header className="sticky top-0 z-30 border-b border-[#E5E4E0] bg-[#FFFFFF]/92 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2 sm:px-6">
           <Link
             to="/"
-            className="flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E85D2A] rounded-xl"
+            className="flex items-center overflow-hidden rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E85D2A]"
           >
             <KomaLogo
               variant="principal"
-              className="h-14 sm:h-16 w-auto object-contain"
+              className="h-24 sm:h-28 -my-5 w-auto object-contain"
             />
           </Link>
 
@@ -74,7 +72,7 @@ export function LandingPage() {
       </header>
 
       <main>
-        {/* Hero con sutil tinte Terracota y vista previa interactiva */}
+        {/* Hero */}
         <section className="relative overflow-hidden border-b border-[#E5E4E0]">
           <div
             aria-hidden="true"
@@ -85,17 +83,17 @@ export function LandingPage() {
             <div className="lg:col-span-6 space-y-6">
               <div className="hero-stagger inline-flex items-center gap-2 rounded-full border border-[#E85D2A]/20 bg-[#FFF3EE] px-4 py-1.5 text-xs font-semibold text-[#C94A1C]">
                 <span className="h-2 w-2 rounded-full bg-[#E85D2A]" />
-                <span>Sistema operativo de salón para restaurantes</span>
+                <span>Menú digital, pedidos y cobro para tu restaurante</span>
               </div>
 
               <h1 className="hero-stagger font-display text-4xl font-extrabold tracking-tight text-[#18181B] sm:text-5xl lg:text-[54px] leading-[1.06]">
-                Menú QR, cocina y cuentas en perfecta sincronía.
+                Atiende más rápido desde la mesa hasta la cocina.
               </h1>
 
               <p className="hero-stagger max-w-xl text-base sm:text-lg text-[#52525B] leading-relaxed">
-                Koma conecta a tus comensales con tu equipo en tiempo real: ordenan desde su mesa,
-                el mesero aprueba con un toque, cocina prepara sin papel y la cuenta se divide
-                entre amigos sin errores.
+                Tus clientes escanean el código QR de su mesa y piden desde su celular sin descargar
+                nada. Tus meseros aprueban la orden con un toque, cocina la prepara al instante y
+                la cuenta se divide sin complicaciones.
               </p>
 
               <div className="hero-stagger flex flex-wrap items-center gap-3 pt-1">
@@ -116,21 +114,21 @@ export function LandingPage() {
 
               <div className="hero-stagger grid grid-cols-3 gap-3 pt-4 border-t border-[#E5E4E0]">
                 <div>
-                  <p className="font-display text-xl font-extrabold text-[#18181B]">QR único</p>
-                  <p className="text-xs text-[#52525B]">Multi-comensal por mesa</p>
+                  <p className="font-display text-xl font-extrabold text-[#18181B]">Sin apps</p>
+                  <p className="text-xs text-[#52525B]">Directo desde la cámara</p>
                 </div>
                 <div>
-                  <p className="font-display text-xl font-extrabold text-[#18181B]">SSE vivo</p>
-                  <p className="text-xs text-[#52525B]">Sin refrescar pantallas</p>
+                  <p className="font-display text-xl font-extrabold text-[#18181B]">Al instante</p>
+                  <p className="text-xs text-[#52525B]">Pedidos en cocina al momento</p>
                 </div>
                 <div>
-                  <p className="font-display text-xl font-extrabold text-[#18181B]">RLS</p>
-                  <p className="text-xs text-[#52525B]">Aislamiento por restaurante</p>
+                  <p className="font-display text-xl font-extrabold text-[#18181B]">Sin errores</p>
+                  <p className="text-xs text-[#52525B]">Cuentas y propinas claras</p>
                 </div>
               </div>
             </div>
 
-            {/* Simulador interactivo de Koma en vivo */}
+            {/* Simulador interactivo en vivo */}
             <div className="lg:col-span-6">
               <div className="hero-stagger koma-glass rounded-3xl p-5 sm:p-6 space-y-5 will-change-transform">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E4E0] pb-4">
@@ -144,11 +142,10 @@ export function LandingPage() {
                       <p className="font-display text-sm font-bold text-[#18181B]">
                         Mesa Terraza 4
                       </p>
-                      <p className="text-xs text-[#52525B]">Sesión abierta · 3 participantes</p>
+                      <p className="text-xs text-[#52525B]">Mesa activa · 3 comensales</p>
                     </div>
                   </div>
 
-                  {/* Selector de vista en vivo */}
                   <div className="flex rounded-xl bg-[#F9F8F6] p-1 border border-[#E5E4E0]">
                     {(
                       [
@@ -178,7 +175,7 @@ export function LandingPage() {
                     <div className="flex items-center justify-between rounded-2xl bg-[#F9F8F6] p-3.5 border border-[#E5E4E0]">
                       <div>
                         <p className="text-sm font-bold">2× Tacos al Pastor</p>
-                        <p className="text-xs text-[#52525B]">Con piña · Folio ORD-9F2A</p>
+                        <p className="text-xs text-[#52525B]">Con piña · Pedido #104</p>
                       </div>
                       <span className="rounded-full bg-[#D97706]/10 border border-[#D97706]/25 px-3 py-1 text-xs font-semibold text-[#D97706]">
                         En cocina
@@ -187,7 +184,7 @@ export function LandingPage() {
                     <div className="flex items-center justify-between rounded-2xl bg-[#F9F8F6] p-3.5 border border-[#E5E4E0]">
                       <div>
                         <p className="text-sm font-bold">1× Agua de Horchata</p>
-                        <p className="text-xs text-[#52525B]">Sin hielo · Folio ORD-9F2B</p>
+                        <p className="text-xs text-[#52525B]">Sin hielo · Pedido #105</p>
                       </div>
                       <span className="rounded-full bg-[#16A34A]/10 border border-[#16A34A]/25 px-3 py-1 text-xs font-semibold text-[#16A34A]">
                         Listo
@@ -195,11 +192,11 @@ export function LandingPage() {
                     </div>
                     <div className="flex items-center justify-between rounded-2xl bg-[#18181B] p-4 text-white">
                       <div>
-                        <p className="text-xs text-white/70">Consumo acumulado (IVA incluido)</p>
+                        <p className="text-xs text-white/70">Total de la mesa (IVA incluido)</p>
                         <p className="font-display text-xl font-extrabold">$245.00 MXN</p>
                       </div>
                       <span className="rounded-xl bg-[#E85D2A] px-4 py-2 text-xs font-semibold">
-                        Solicitar cuenta
+                        Pedir la cuenta
                       </span>
                     </div>
                   </div>
@@ -209,19 +206,19 @@ export function LandingPage() {
                   <div className="space-y-3">
                     <div className="rounded-2xl bg-[#FFF3EE] border border-[#E85D2A]/25 p-4 flex items-center justify-between gap-3">
                       <div>
-                        <p className="text-xs font-semibold text-[#C94A1C]">Nuevo pedido QR</p>
+                        <p className="text-xs font-semibold text-[#C94A1C]">Nuevo pedido de mesa</p>
                         <p className="text-sm font-bold text-[#18181B]">
-                          ORD-9F2C · 1× Quesadilla de Birria
+                          Pedido #106 · 1× Quesadilla de Birria
                         </p>
                       </div>
                       <span className="rounded-xl bg-[#E85D2A] px-3.5 py-2 text-xs font-semibold text-white">
-                        Aprobar a cocina
+                        Enviar a cocina
                       </span>
                     </div>
                     <div className="rounded-2xl bg-[#F9F8F6] border border-[#E5E4E0] p-4 flex items-center justify-between">
                       <div>
                         <p className="text-xs font-semibold text-[#2563EB]">Mesa ocupada</p>
-                        <p className="text-sm font-bold">Saldo pendiente: $245.00</p>
+                        <p className="text-sm font-bold">Por cobrar: $245.00</p>
                       </div>
                       <span className="rounded-full bg-[#2563EB]/10 px-3 py-1 text-xs font-semibold text-[#2563EB]">
                         Cuenta abierta
@@ -234,7 +231,7 @@ export function LandingPage() {
                   <div className="space-y-3">
                     <div className="rounded-2xl bg-[#F9F8F6] border border-[#E5E4E0] p-4 space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <span className="font-display text-sm font-bold">ORD-9F2A · Mesa 4</span>
+                        <span className="font-display text-sm font-bold">Pedido #104 · Mesa 4</span>
                         <span className="rounded-full bg-[#D97706]/10 px-2.5 py-0.5 text-xs font-semibold text-[#D97706]">
                           Hace 4 min
                         </span>
@@ -252,14 +249,14 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Bento Operativo */}
+        {/* Beneficios para el restaurante */}
         <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20 space-y-10">
           <div className="max-w-2xl space-y-2">
             <p className="text-xs font-bold uppercase tracking-wider text-[#E85D2A]">
-              Diseñado para operación real
+              Pensado para tu día a día
             </p>
             <h2 className="font-display text-3xl font-extrabold tracking-tight text-[#18181B]">
-              Cada rol tiene exactamente lo que necesita
+              Cada área de tu restaurante trabaja conectada
             </h2>
           </div>
 
@@ -268,10 +265,10 @@ export function LandingPage() {
               <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF3EE] text-[#E85D2A]">
                 <QrCode className="h-6 w-6" />
               </div>
-              <h3 className="font-display text-lg font-bold">Menú móvil sin apps</h3>
+              <h3 className="font-display text-lg font-bold">Menú digital con QR por mesa</h3>
               <p className="text-sm text-[#52525B] leading-relaxed">
-                Tokens QR de alta entropía rotables y revocables. Varios comensales en la misma
-                mesa ordenan sobre una sola sesión activa.
+                Imprime el código QR de cada mesa. Varios amigos en la misma mesa pueden ver el
+                menú y pedir desde su propio teléfono.
               </p>
             </article>
 
@@ -279,10 +276,10 @@ export function LandingPage() {
               <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF3EE] text-[#E85D2A]">
                 <Flame className="h-6 w-6" />
               </div>
-              <h3 className="font-display text-lg font-bold">Aprobación y KDS en vivo</h3>
+              <h3 className="font-display text-lg font-bold">Salón y cocina sin gritos</h3>
               <p className="text-sm text-[#52525B] leading-relaxed">
-                El mesero valida pedidos antes de cocina. Las comandas llegan al instante vía SSE y
-                las cancelaciones quedan auditadas con motivo.
+                Tu mesero revisa y aprueba cada pedido antes de que llegue a cocina. Si un platillo
+                se agota, lo ocultas del menú con un toque.
               </p>
             </article>
 
@@ -290,53 +287,53 @@ export function LandingPage() {
               <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF3EE] text-[#E85D2A]">
                 <Receipt className="h-6 w-6" />
               </div>
-              <h3 className="font-display text-lg font-bold">Pagos parciales y división</h3>
+              <h3 className="font-display text-lg font-bold">Cuentas claras y división fácil</h3>
               <p className="text-sm text-[#52525B] leading-relaxed">
-                Efectivo, tarjeta en terminal o transferencia con idempotencia anti-doble-cobro,
-                propinas separadas del consumo y división por producto.
+                Acepta pagos parciales en efectivo, tarjeta o transferencia, registra propinas y
+                permite que cada persona pague solo lo que consumió.
               </p>
             </article>
           </div>
         </section>
 
-        {/* Bloque de Seguridad y Finanzas */}
+        {/* Bloque de control y tranquilidad para el dueño */}
         <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
           <div className="rounded-3xl bg-[#18181B] p-8 sm:p-12 text-white grid gap-8 lg:grid-cols-12 items-center">
             <div className="lg:col-span-7 space-y-4">
               <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1 text-xs font-semibold text-[#FFF3EE]">
                 <ShieldCheck className="h-4 w-4 text-[#E85D2A]" />
-                <span>Arquitectura Multi-Tenant Verificada</span>
+                <span>Control total para dueños</span>
               </div>
               <h2 className="font-display text-2xl sm:text-3xl font-extrabold leading-tight">
-                Aislamiento estricto por restaurante y reportes financieros claros.
+                Tu negocio protegido y tus números claros desde el primer día.
               </h2>
               <p className="text-sm sm:text-base text-white/75 leading-relaxed">
-                Cada restaurante opera aislado con PostgreSQL Row-Level Security (FORCE RLS).
-                Diferenciamos ventas registradas, cobros, propinas, devoluciones y utilidad
-                estimada únicamente cuando existen costos reales capturados.
+                Cada restaurante tiene su propio espacio privado. Consulta cuánto vendes, cuánto
+                cobras, tus propinas, devoluciones y la utilidad estimada de tus platillos sin
+                depender de hojas de cálculo.
               </p>
             </div>
 
             <div className="lg:col-span-5 grid grid-cols-2 gap-3">
               <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-1.5">
                 <Lock className="h-5 w-5 text-[#E85D2A]" />
-                <p className="font-display text-sm font-bold">FORCE RLS</p>
-                <p className="text-xs text-white/65">Cero acceso cruzado entre tenants</p>
+                <p className="font-display text-sm font-bold">Espacio privado</p>
+                <p className="text-xs text-white/65">Tus datos nunca se mezclan con otros negocios</p>
               </div>
               <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-1.5">
                 <BarChart3 className="h-5 w-5 text-[#E85D2A]" />
-                <p className="font-display text-sm font-bold">Utilidad D11</p>
-                <p className="text-xs text-white/65">Solo con costos históricos reales</p>
+                <p className="font-display text-sm font-bold">Reportes reales</p>
+                <p className="text-xs text-white/65">Ventas, cobros, propinas y costos claros</p>
               </div>
               <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-1.5">
                 <Users className="h-5 w-5 text-[#E85D2A]" />
-                <p className="font-display text-sm font-bold">Roles y Auditoría</p>
-                <p className="text-xs text-white/65">Bitácora inmutable de acciones</p>
+                <p className="font-display text-sm font-bold">Permisos por puesto</p>
+                <p className="text-xs text-white/65">Cada mesero y cocinero ve solo lo suyo</p>
               </div>
               <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-1.5">
                 <Smartphone className="h-5 w-5 text-[#E85D2A]" />
-                <p className="font-display text-sm font-bold">Cookies HttpOnly</p>
-                <p className="text-xs text-white/65">Sesiones blindadas en servidor</p>
+                <p className="font-display text-sm font-bold">Acceso protegido</p>
+                <p className="text-xs text-white/65">Historial de cobros y cancelaciones</p>
               </div>
             </div>
           </div>
@@ -344,8 +341,10 @@ export function LandingPage() {
       </main>
 
       <footer className="border-t border-[#E5E4E0] bg-[#F9F8F6]">
-        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 flex flex-wrap items-center justify-between gap-4">
-          <KomaLogo variant="principal" className="h-12 w-auto object-contain" />
+        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="overflow-hidden">
+            <KomaLogo variant="principal" className="h-20 -my-4 w-auto object-contain" />
+          </div>
           <div className="flex items-center gap-6 text-xs font-semibold text-[#52525B]">
             <Link to="/registro" className="hover:text-[#E85D2A]">
               Registrar restaurante

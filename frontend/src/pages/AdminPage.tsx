@@ -650,7 +650,7 @@ export function AdminPage() {
                 </p>
               </div>
               <div className="koma-card rounded-2xl p-4">
-                <p className="text-xs text-[#5A5D62]">Utilidad estimada (D11)</p>
+                <p className="text-xs text-[#5A5D62]">Utilidad estimada</p>
                 <p className="font-display text-xl font-bold mt-1 text-[#E85D2A]">
                   {report.cost_analysis.has_sufficient_cost_data &&
                   report.cost_analysis.estimated_profit !== null

@@ -78,7 +78,9 @@ export function RegisterPage() {
             <ArrowLeft className="h-4 w-4" />
             Volver al inicio
           </Link>
-          <KomaLogo variant="principal" className="h-12 w-auto object-contain" />
+          <div className="overflow-hidden">
+            <KomaLogo variant="principal" className="h-20 -my-4 w-auto object-contain" />
+          </div>
         </div>
 
         <div className="koma-card rounded-3xl p-6 sm:p-8">

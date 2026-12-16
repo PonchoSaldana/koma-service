@@ -44,7 +44,9 @@ export function LoginPage() {
             <ArrowLeft className="h-4 w-4" />
             Inicio
           </Link>
-          <KomaLogo variant="principal" className="h-12 w-auto object-contain" />
+          <div className="overflow-hidden">
+            <KomaLogo variant="principal" className="h-20 -my-4 w-auto object-contain" />
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="koma-card rounded-3xl p-6 sm:p-8 space-y-5">
