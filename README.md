@@ -1,31 +1,59 @@
-# Koma — Plataforma SaaS de Restaurantes
+# Koma — Plataforma SaaS para Restaurantes
 
-Plataforma SaaS multi-restaurante para menú digital, pedidos por QR, gestión de mesas, cuentas, pagos, personal, cocina y reportes.
+Plataforma SaaS multi-restaurante para menú digital, pedidos por QR en mesa, operación de meseros y cocina en tiempo real, cuentas, pagos parciales, división de consumo, personal y reportes financieros.
 
-- **Identidad y logos:** colocar archivos de marca en `assets/koma/logos/`.
-- **Backend:** Node.js + TypeScript + Express + PostgreSQL con RLS + `FORCE RLS` (`src/`, `migrations/`).
-- **Documentación:** `docs/` y `AGENTS.md`.
+---
 
-## Cómo usarlo con OpenCode y NVIDIA Nemotron
+## Stack tecnológico
 
-1. Descarga y descomprime este paquete dentro de la carpeta raíz de un proyecto nuevo.
-2. Abre esa carpeta como proyecto en OpenCode.
-3. Configura Nemotron como modelo en OpenCode según el proveedor y endpoint que estés usando.
-4. Inicia una conversación nueva con el agente.
-5. Pega el contenido de `docs/00_PROMPT_INICIAL.md` o escribe:
+- **Backend:** Node.js, TypeScript, Express 5, Zod, bcryptjs, JWT (`HttpOnly; SameSite=Strict`), Server-Sent Events (SSE).
+- **Base de datos:** PostgreSQL con aislamiento multi-tenant mediante Row-Level Security (`RLS` + `FORCE ROW LEVEL SECURITY`) y contexto transaccional (`set_config`).
+- **Frontend:** React 19, Vite 6, TypeScript, Tailwind CSS v4, GSAP, Lucide Icons, `qrcode.react`.
+- **Contenedores (opcional):** Docker Compose con PostgreSQL 16 y PgBouncer (`docker-compose.yml`).
 
-   `Lee AGENTS.md y todos los archivos de docs. Ejecuta la fase de planeación siguiendo docs/00_PROMPT_INICIAL.md. No escribas código todavía. Entrega los resultados y las decisiones que debo aprobar.`
+---
 
-6. Revisa la propuesta. Pide correcciones y aprueba explícitamente arquitectura, alcance y stack antes de solicitar implementación.
+## Estructura del proyecto
 
-## Archivos incluidos
-- `AGENTS.md`: instrucciones persistentes para el agente.
-- `docs/00_PROMPT_INICIAL.md`: prompt para iniciar planeación.
-- `docs/01_VISION_Y_PRODUCTO.md`: visión y modelo de producto.
-- `docs/02_REQUERIMIENTOS_FUNCIONALES.md`: funcionalidades iniciales.
-- `docs/03_REGLAS_DE_NEGOCIO.md`: reglas y decisiones pendientes.
-- `docs/04_ROLES_Y_PERMISOS.md`: matriz preliminar de roles.
-- `docs/05_GLOSARIO.md`: términos del proyecto.
+- `src/`: API modular (`auth`, `onboarding`, `platform`, `restaurant`, `tables`, `catalog`, `orders`, `bills`, `reports`, `audit`, `shared`).
+- `migrations/`: migraciones SQL (`001_platform.sql` a `009_employee_username.sql`).
+- `frontend/`: aplicación web y PWA para equipo/administración (desactivada en rutas de comensales `/m/:token`).
+- `tests/`: pruebas de aislamiento multi-tenant, QR/sesiones, catálogo/auth, pedidos/cocina, cuentas/pagos, reportes/auditoría, onboarding y seguridad HTTP.
+- `scripts/`: utilidades (`create-migration.js`, `create-superadmin.js`).
+- `assets/koma/logos/`: logotipos oficiales de la plataforma.
+- `docs/`: especificaciones de arquitectura, modelo entidad-relación, flujos, reglas de negocio y bitácora.
 
-## Importante
-Este paquete describe una base inicial de requisitos, no una especificación final. Revisa las decisiones pendientes con el agente. No compartas credenciales ni claves API en los documentos.
+---
+
+## Vistas principales
+
+- `/` — Landing informativa de Koma.
+- `/registro` — Solicitud de registro de restaurante (queda pendiente de alta por el administrador de plataforma).
+- `/login` — Inicio de sesión para restaurantes (`correo`) y empleados (`usuario`).
+- `/m/:token` — Menú móvil para comensales mediante QR (pedidos, estado en vivo y solicitud de cuenta).
+- `/mesero` — Vista exclusiva de meseros (mesas, aprobación de pedidos QR, entregas y cobros).
+- `/cocina` — Vista exclusiva de cocina (cola de preparación aprobada en tiempo real).
+- `/admin` — Panel del propietario/administrador (menú y costos, mesas y QR, equipo, reportes financieros, auditoría y configuración).
+- `/saas` — Panel de plataforma (`platform_admin`: métricas globales, planes, alta y pausa de restaurantes).
+
+---
+
+## Puesta en marcha local
+
+1. **Variables de entorno:** copia `.env.example` a `.env` y ajusta tus credenciales locales de PostgreSQL y secretos JWT (nunca subas `.env` al repositorio).
+2. **Base de datos:** crea la base `saas_restaurants` y ejecuta las migraciones en orden (`migrations/001_*.sql` a `migrations/009_*.sql`).
+3. **Dependencias:**
+   ```bash
+   npm install
+   cd frontend && npm install
+   ```
+4. **Crear operador de plataforma (opcional, para `/saas`):**
+   ```bash
+   node scripts/create-superadmin.js <email> <password> "Superadmin Koma"
+   ```
+5. **Levantar en desarrollo:**
+   - Backend (`http://localhost:3000`): `npm run dev`
+   - Frontend (`http://localhost:5173`): `cd frontend && npm run dev`
+6. **Pruebas y compilación:**
+   - Backend: `npx tsc --noEmit` y `npm test`
+   - Frontend: `cd frontend && npm run build`
