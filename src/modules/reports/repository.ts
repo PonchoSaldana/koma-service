@@ -6,6 +6,17 @@ export interface FinancialReportFilter {
   to?: Date;
 }
 
+export interface SalesRecordRow {
+  order_id: string;
+  folio: string;
+  table_name: string;
+  order_status: string;
+  subtotal: number;
+  tax_total: number;
+  total_amount: number;
+  created_at: string;
+}
+
 export interface FinancialReport {
   period: {
     from: string | null;
@@ -20,6 +31,7 @@ export interface FinancialReport {
   net_collections: number;
   orders_count: number;
   cancelled_orders_count: number;
+  sales_records: SalesRecordRow[];
   cost_analysis: {
     total_cost: number;
     items_sold_count: number;
@@ -112,6 +124,29 @@ export async function getFinancialReport(
     [ctx, fromIso, toIso]
   );
 
+  // 5. Registro detallado de ventas del periodo (pedidos no cancelados con su mesa)
+  const salesRes = await client.query(
+    `SELECT
+       o.id AS order_id,
+       o.folio,
+       COALESCE(t.name, 'Mesa') AS table_name,
+       o.status AS order_status,
+       o.subtotal::numeric(12,2) AS subtotal,
+       o.tax_total::numeric(12,2) AS tax_total,
+       o.total_amount::numeric(12,2) AS total_amount,
+       o.created_at
+     FROM orders o
+     LEFT JOIN table_sessions ts ON ts.id = o.session_id
+     LEFT JOIN tables t ON t.id = ts.table_id
+     WHERE o.restaurant_id = $1
+       AND o.status <> 'cancelled'
+       AND ($2::timestamptz IS NULL OR o.created_at >= $2::timestamptz)
+       AND ($3::timestamptz IS NULL OR o.created_at <= $3::timestamptz)
+     ORDER BY o.created_at DESC
+     LIMIT 200`,
+    [ctx, fromIso, toIso]
+  );
+
   const o = ordersRes.rows[0];
   const p = paymentsRes.rows[0];
   const r = refundsRes.rows[0];
@@ -157,6 +192,16 @@ export async function getFinancialReport(
     net_collections: netCollections,
     orders_count: Number(o.orders_count),
     cancelled_orders_count: Number(o.cancelled_orders_count),
+    sales_records: salesRes.rows.map((row) => ({
+      order_id: row.order_id,
+      folio: row.folio,
+      table_name: row.table_name,
+      order_status: row.order_status,
+      subtotal: round2(Number(row.subtotal)),
+      tax_total: round2(Number(row.tax_total)),
+      total_amount: round2(Number(row.total_amount)),
+      created_at: row.created_at,
+    })),
     cost_analysis: {
       total_cost: totalCost,
       items_sold_count: itemsSoldCount,

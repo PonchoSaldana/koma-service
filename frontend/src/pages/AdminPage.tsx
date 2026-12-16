@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { jsPDF } from 'jspdf';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   Plus,
@@ -18,7 +19,7 @@ import { StaffShell } from '../components/StaffShell';
 import { ActionModal } from '../components/ActionModal';
 import { PasswordInput, isStrongPassword } from '../components/PasswordInput';
 import { apiRequest, ApiError, sanitizeUrl } from '../lib/api';
-import { formatCurrency } from '../lib/format';
+import { formatCurrency, ORDER_STATUS_LABEL } from '../lib/format';
 
 interface Category {
   id: string;
@@ -57,6 +58,17 @@ interface WorkerRow {
   is_active: boolean;
 }
 
+interface SalesRecord {
+  order_id: string;
+  folio: string;
+  table_name: string;
+  order_status: string;
+  subtotal: number;
+  tax_total: number;
+  total_amount: number;
+  created_at: string;
+}
+
 interface FinancialReport {
   registered_sales: number;
   taxes: number;
@@ -64,19 +76,13 @@ interface FinancialReport {
   tips_collected: number;
   refunds: number;
   net_collections: number;
+  sales_records: SalesRecord[];
   cost_analysis: {
     total_cost: number;
     has_sufficient_cost_data: boolean;
     estimated_profit: number | null;
     note: string;
   };
-}
-
-interface AuditEntry {
-  id: string;
-  action: string;
-  entity_type: string;
-  created_at: string;
 }
 
 type AdminTab = 'menu' | 'tables' | 'workers' | 'reports' | 'settings';
@@ -91,7 +97,8 @@ export function AdminPage() {
   const [selectedQr, setSelectedQr] = useState<{ table: TableRow; qr: QrRow | null } | null>(null);
   const [workers, setWorkers] = useState<WorkerRow[]>([]);
   const [report, setReport] = useState<FinancialReport | null>(null);
-  const [logs, setLogs] = useState<AuditEntry[]>([]);
+  const [reportFrom, setReportFrom] = useState('');
+  const [reportTo, setReportTo] = useState('');
 
   // Form states
   const [catName, setCatName] = useState('');
@@ -142,13 +149,82 @@ export function AdminPage() {
   }, []);
 
   const loadReports = useCallback(async () => {
-    const [rRes, aRes] = await Promise.all([
-      apiRequest<{ report: FinancialReport }>('/api/admin/reports/financial'),
-      apiRequest<{ logs: AuditEntry[] }>('/api/admin/audit-logs?limit=25'),
-    ]);
+    const params = new URLSearchParams();
+    if (reportFrom) params.set('from', `${reportFrom}T00:00:00.000Z`);
+    if (reportTo) params.set('to', `${reportTo}T23:59:59.999Z`);
+    const qs = params.toString();
+    const rRes = await apiRequest<{ report: FinancialReport }>(
+      `/api/admin/reports/financial${qs ? `?${qs}` : ''}`
+    );
     setReport(rRes.report);
-    setLogs(aRes.logs);
-  }, []);
+  }, [reportFrom, reportTo]);
+
+  const handleExportReportCsv = () => {
+    if (!report) return;
+    const header = ['Folio', 'Mesa', 'Estado', 'Subtotal', 'Impuestos', 'Total', 'Fecha'];
+    const rows = report.sales_records.map((s) => [
+      s.folio,
+      s.table_name,
+      ORDER_STATUS_LABEL[s.order_status] || s.order_status,
+      String(s.subtotal),
+      String(s.tax_total),
+      String(s.total_amount),
+      new Date(s.created_at).toLocaleString('es-MX'),
+    ]);
+    const csv = [header, ...rows]
+      .map((line) => line.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `reporte-ventas-koma-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportReportPdf = () => {
+    if (!report) return;
+    const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+    let y = 48;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16);
+    doc.text('Reporte de ventas — Koma', 45, y);
+    y += 18;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.text(`Generado: ${new Date().toLocaleString('es-MX')}`, 45, y);
+    y += 22;
+
+    doc.text(`Ventas registradas: ${formatCurrency(report.registered_sales)}`, 45, y);
+    doc.text(`Cobros efectivos: ${formatCurrency(report.collections)}`, 240, y);
+    doc.text(`Propinas: ${formatCurrency(report.tips_collected)}`, 420, y);
+    y += 24;
+
+    doc.setFont('helvetica', 'bold');
+    doc.text('Folio', 45, y);
+    doc.text('Mesa', 165, y);
+    doc.text('Estado', 280, y);
+    doc.text('Total', 400, y);
+    doc.text('Fecha', 475, y);
+    y += 14;
+    doc.setFont('helvetica', 'normal');
+
+    for (const s of report.sales_records) {
+      doc.text(s.folio, 45, y);
+      doc.text(String(s.table_name).slice(0, 18), 165, y);
+      doc.text(ORDER_STATUS_LABEL[s.order_status] || s.order_status, 280, y);
+      doc.text(formatCurrency(s.total_amount), 400, y);
+      doc.text(new Date(s.created_at).toLocaleDateString('es-MX'), 475, y);
+      y += 16;
+      if (y > 760) {
+        doc.addPage();
+        y = 48;
+      }
+    }
+
+    doc.save(`reporte-ventas-koma-${new Date().toISOString().slice(0, 10)}.pdf`);
+  };
 
   const loadSettings = useCallback(async () => {
     const sRes = await apiRequest<{
@@ -373,7 +449,7 @@ export function AdminPage() {
     { id: 'menu', label: 'Menú y costos', icon: UtensilsCrossed },
     { id: 'tables', label: 'Mesas y QR', icon: QrCode },
     { id: 'workers', label: 'Equipo', icon: Users },
-    { id: 'reports', label: 'Reportes y auditoría', icon: TrendingUp },
+    { id: 'reports', label: 'Reportes', icon: TrendingUp },
     { id: 'settings', label: 'Configuración', icon: Settings },
   ];
 
@@ -787,9 +863,64 @@ export function AdminPage() {
 
         {tab === 'reports' && report && (
           <div className="space-y-6">
+            <div className="koma-card rounded-3xl p-5 flex flex-wrap items-end justify-between gap-4">
+              <div className="flex flex-wrap items-end gap-3">
+                <div>
+                  <label htmlFor="repFrom" className="block text-xs font-medium text-[#52525B] mb-1">
+                    Desde
+                  </label>
+                  <input
+                    id="repFrom"
+                    type="date"
+                    value={reportFrom}
+                    onChange={(e) => setReportFrom(e.target.value)}
+                    className="min-h-[40px] rounded-xl border border-[#E5E4E0] px-3 text-xs"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="repTo" className="block text-xs font-medium text-[#52525B] mb-1">
+                    Hasta
+                  </label>
+                  <input
+                    id="repTo"
+                    type="date"
+                    value={reportTo}
+                    onChange={(e) => setReportTo(e.target.value)}
+                    className="min-h-[40px] rounded-xl border border-[#E5E4E0] px-3 text-xs"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void loadReports()}
+                  className="min-h-[40px] rounded-xl bg-[#18181B] text-white px-4 text-xs font-semibold cursor-pointer"
+                >
+                  Filtrar
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportReportCsv}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-[#E5E4E0] bg-white px-4 text-xs font-semibold text-[#18181B] hover:bg-[#F9F8F6] cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Exportar CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportReportPdf}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-[#E85D2A] hover:bg-[#C94A1C] text-white px-4 text-xs font-semibold cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Exportar PDF
+                </button>
+              </div>
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="koma-card rounded-2xl p-4">
-                <p className="text-xs text-[#5A5D62]">Ventas registradas</p>
+              <div className="koma-surface-card rounded-2xl p-4">
+                <p className="text-xs text-[#52525B]">Ventas registradas</p>
                 <p className="font-display text-xl font-bold mt-1">
                   {formatCurrency(report.registered_sales)}
                 </p>
@@ -800,36 +931,64 @@ export function AdminPage() {
                   {formatCurrency(report.collections)}
                 </p>
               </div>
-              <div className="koma-card rounded-2xl p-4">
-                <p className="text-xs text-[#5A5D62]">Propinas (separadas)</p>
+              <div className="koma-surface-card rounded-2xl p-4">
+                <p className="text-xs text-[#52525B]">Propinas (separadas)</p>
                 <p className="font-display text-xl font-bold mt-1">
                   {formatCurrency(report.tips_collected)}
                 </p>
               </div>
-              <div className="koma-card rounded-2xl p-4">
-                <p className="text-xs text-[#5A5D62]">Utilidad estimada</p>
+              <div className="koma-surface-card rounded-2xl p-4">
+                <p className="text-xs text-[#52525B]">Utilidad estimada</p>
                 <p className="font-display text-xl font-bold mt-1 text-[#E85D2A]">
                   {report.cost_analysis.has_sufficient_cost_data &&
                   report.cost_analysis.estimated_profit !== null
                     ? formatCurrency(report.cost_analysis.estimated_profit)
                     : 'Sin costos suficientes'}
                 </p>
-                <p className="text-[11px] text-[#5A5D62] mt-1">{report.cost_analysis.note}</p>
+                <p className="text-[11px] text-[#52525B] mt-1">{report.cost_analysis.note}</p>
               </div>
             </div>
 
             <div className="koma-card rounded-3xl p-5 space-y-3">
-              <h2 className="font-display text-base font-bold">Bitácora de auditoría reciente</h2>
-              <div className="divide-y divide-[#E5E3DF] text-xs">
-                {logs.map((l) => (
-                  <div key={l.id} className="py-2.5 flex justify-between">
-                    <span className="font-semibold">{l.action}</span>
-                    <span className="text-[#5A5D62]">
-                      {l.entity_type} · {new Date(l.created_at).toLocaleString('es-MX')}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <h2 className="font-display text-base font-bold">
+                Registro de ventas ({report.sales_records.length})
+              </h2>
+              {report.sales_records.length === 0 ? (
+                <p className="text-sm text-[#52525B]">No hay ventas registradas en este periodo.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E5E4E0] text-[#52525B]">
+                        <th className="py-2.5 pr-4 font-semibold">Folio</th>
+                        <th className="py-2.5 pr-4 font-semibold">Mesa</th>
+                        <th className="py-2.5 pr-4 font-semibold">Estado</th>
+                        <th className="py-2.5 pr-4 font-semibold">Subtotal</th>
+                        <th className="py-2.5 pr-4 font-semibold">Impuestos</th>
+                        <th className="py-2.5 pr-4 font-semibold">Total</th>
+                        <th className="py-2.5 font-semibold">Fecha</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5E4E0]">
+                      {report.sales_records.map((s) => (
+                        <tr key={s.order_id}>
+                          <td className="py-2.5 pr-4 font-semibold">{s.folio}</td>
+                          <td className="py-2.5 pr-4">{s.table_name}</td>
+                          <td className="py-2.5 pr-4">
+                            {ORDER_STATUS_LABEL[s.order_status] || s.order_status}
+                          </td>
+                          <td className="py-2.5 pr-4">{formatCurrency(s.subtotal)}</td>
+                          <td className="py-2.5 pr-4">{formatCurrency(s.tax_total)}</td>
+                          <td className="py-2.5 pr-4 font-bold">{formatCurrency(s.total_amount)}</td>
+                          <td className="py-2.5 text-[#52525B]">
+                            {new Date(s.created_at).toLocaleString('es-MX')}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         )}

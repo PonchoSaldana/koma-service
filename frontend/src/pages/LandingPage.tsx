@@ -244,55 +244,8 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Beneficios para el restaurante */}
-        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20 space-y-10">
-          <div className="max-w-2xl space-y-2">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#E85D2A]">
-              Pensado para tu día a día
-            </p>
-            <h2 className="font-display text-3xl font-extrabold tracking-tight text-[#18181B]">
-              Cada área de tu restaurante trabaja conectada
-            </h2>
-          </div>
-
-          <div className="grid gap-5 md:grid-cols-3">
-            <article className="koma-surface-card koma-card-hover rounded-3xl p-6 space-y-3">
-              <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF3EE] text-[#E85D2A]">
-                <QrCode className="h-6 w-6" />
-              </div>
-              <h3 className="font-display text-lg font-bold">Menú digital con QR por mesa</h3>
-              <p className="text-sm text-[#52525B] leading-relaxed">
-                Imprime el código QR de cada mesa. Varios amigos en la misma mesa pueden ver el
-                menú y pedir desde su propio teléfono.
-              </p>
-            </article>
-
-            <article className="koma-surface-card koma-card-hover rounded-3xl p-6 space-y-3">
-              <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF3EE] text-[#E85D2A]">
-                <Flame className="h-6 w-6" />
-              </div>
-              <h3 className="font-display text-lg font-bold">Salón y cocina sin gritos</h3>
-              <p className="text-sm text-[#52525B] leading-relaxed">
-                Tu mesero revisa y aprueba cada pedido antes de que llegue a cocina. Si un platillo
-                se agota, lo ocultas del menú con un toque.
-              </p>
-            </article>
-
-            <article className="koma-surface-card koma-card-hover rounded-3xl p-6 space-y-3">
-              <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF3EE] text-[#E85D2A]">
-                <Receipt className="h-6 w-6" />
-              </div>
-              <h3 className="font-display text-lg font-bold">Cuentas claras y división fácil</h3>
-              <p className="text-sm text-[#52525B] leading-relaxed">
-                Acepta pagos parciales en efectivo, tarjeta o transferencia, registra propinas y
-                permite que cada persona pague solo lo que consumió.
-              </p>
-            </article>
-          </div>
-        </section>
-
         {/* Plan único de $799 MXN / mes */}
-        <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+        <section className="mx-auto max-w-6xl px-4 pt-12 pb-6 sm:px-6">
           <div className="rounded-3xl border border-[#E5E4E0] bg-[#F9F8F6] p-8 sm:p-10 grid gap-8 lg:grid-cols-12 items-center">
             <div className="lg:col-span-7 space-y-3">
               <p className="text-xs font-bold uppercase tracking-wider text-[#E85D2A]">
@@ -346,6 +299,53 @@ export function LandingPage() {
                 </Link>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* Beneficios para el restaurante */}
+        <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 space-y-10">
+          <div className="max-w-2xl space-y-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#E85D2A]">
+              Pensado para tu día a día
+            </p>
+            <h2 className="font-display text-3xl font-extrabold tracking-tight text-[#18181B]">
+              Cada área de tu restaurante trabaja conectada
+            </h2>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-3">
+            <article className="koma-surface-card koma-card-hover rounded-3xl p-6 space-y-3">
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF3EE] text-[#E85D2A]">
+                <QrCode className="h-6 w-6" />
+              </div>
+              <h3 className="font-display text-lg font-bold">Menú digital con QR por mesa</h3>
+              <p className="text-sm text-[#52525B] leading-relaxed">
+                Imprime el código QR de cada mesa. Varios amigos en la misma mesa pueden ver el
+                menú y pedir desde su propio teléfono.
+              </p>
+            </article>
+
+            <article className="koma-surface-card koma-card-hover rounded-3xl p-6 space-y-3">
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF3EE] text-[#E85D2A]">
+                <Flame className="h-6 w-6" />
+              </div>
+              <h3 className="font-display text-lg font-bold">Salón y cocina sin gritos</h3>
+              <p className="text-sm text-[#52525B] leading-relaxed">
+                Tu mesero revisa y aprueba cada pedido antes de que llegue a cocina. Si un platillo
+                se agota, lo ocultas del menú con un toque.
+              </p>
+            </article>
+
+            <article className="koma-surface-card koma-card-hover rounded-3xl p-6 space-y-3">
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF3EE] text-[#E85D2A]">
+                <Receipt className="h-6 w-6" />
+              </div>
+              <h3 className="font-display text-lg font-bold">Cuentas claras y división fácil</h3>
+              <p className="text-sm text-[#52525B] leading-relaxed">
+                Acepta pagos parciales en efectivo, tarjeta o transferencia, registra propinas y
+                permite que cada persona pague solo lo que consumió.
+              </p>
+            </article>
           </div>
         </section>
 
