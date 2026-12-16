@@ -139,7 +139,17 @@
 5. `tests/isolation/multi-tenant-isolation.test.ts`: corregido error de sintaxis, orden de inserción de `roles`, creación de `table_sessions` antes de `orders`, separación de `adminPool` (seed/cleanup) y `appPool` (`saas_app`, pruebas RLS reales), y verificación explícita de `rolbypassrls = false` y `relforcerowsecurity = true`.
 6. `.gitignore` creado y repositorio sincronizado con `https://github.com/PonchoSaldana/saas-restaurantes` (`main`).
 
-**Siguiente paso:** Sprint 9 / Frontend MVP — Onboarding/registro de restaurantes (self-registration + panel SaaS, HU-1.1/HU-1.2), gestión de trabajadores (HU-1.3), planes/suscripciones (HU-7.1/HU-7.2) o arranque del Frontend (PWA cliente + paneles de mesero/cocina/admin).
+**Siguiente paso:** Sprint 10 — Frontend MVP (PWA móvil para cliente + paneles de mesero, cocina, administración y SaaS) o pruebas piloto E2E sobre la API completa.
+
+## Sprint 9 — Onboarding SaaS (D2), trabajadores, planes y panel plataforma (15 de diciembre de 2026)
+
+1. `migrations/006_onboarding_and_plans.sql`:
+   - Planes iniciales (`starter`, `professional`), tabla `email_verification_tokens` y funciones `SECURITY DEFINER` (`app.onboard_restaurant`, `app.verify_restaurant_email`, `app.platform_set_restaurant_status`, `app.platform_aggregated_metrics`).
+2. `src/modules/onboarding/repository.ts` y `routes.ts`: `POST /api/public/restaurants/register` (estado `pending`, suscripción `trial`, token de verificación) y `POST /api/public/auth/verify-email` (`pending → active`, D2).
+3. `src/modules/restaurant/memberships/repository.ts` y `routes.ts`: `GET/POST /api/admin/workers`, `PATCH /api/admin/workers/:id` con verificación de `max_workers` del plan y auditoría.
+4. `src/modules/platform/subscriptions/repository.ts` y `src/modules/platform/routes.ts`: `/api/platform/plans`, `/api/platform/restaurants` (alta manual D2), `/api/platform/restaurants/:id/status` y `/api/platform/metrics` (métricas agregadas sin exponer datos de tenants).
+5. `tests/onboarding/onboarding-and-platform.test.ts` (NUEVO): 5 pruebas de integración.
+6. Resultado `npm test`: **7/7 suites, 49/49 pruebas aprobadas** en PostgreSQL 18.1 (6 migraciones aplicadas desde cero). `npx tsc --noEmit`: **0 errores**.
 
 ## Sprint 7/8 — Reportes financieros (D11), auditoría y admin de mesas/QR (15 de diciembre de 2026)
 

@@ -19,6 +19,7 @@ const MIGRATIONS = [
   '003_rls_policies.sql',
   '004_session_participants_and_splits.sql',
   '005_menu_catalog.sql',
+  '006_onboarding_and_plans.sql',
 ];
 
 export default async function globalSetup() {

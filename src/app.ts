@@ -8,6 +8,9 @@ import { catalogRouter } from './modules/catalog/routes';
 import { ordersRouter } from './modules/orders/routes';
 import { billsRouter } from './modules/bills/routes';
 import { reportsRouter } from './modules/reports/routes';
+import { onboardingRouter } from './modules/onboarding/routes';
+import { workersRouter } from './modules/restaurant/memberships/routes';
+import { platformRouter } from './modules/platform/routes';
 
 export function createApp() {
   const app = express();
@@ -31,6 +34,9 @@ export function createApp() {
   app.use(ordersRouter);
   app.use(billsRouter);
   app.use(reportsRouter);
+  app.use(onboardingRouter);
+  app.use(workersRouter);
+  app.use(platformRouter);
 
   // Manejo centralizado de errores
   app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {

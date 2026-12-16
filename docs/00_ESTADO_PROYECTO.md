@@ -1,19 +1,19 @@
 # Estado del Proyecto — SaaS de Restaurantes
 
 **Fecha:** 15 de diciembre de 2026  
-**Sprint actual:** Sprint 7/8 — Reportes financieros (D11), auditoría y gestión administrativa (**COMPLETADO**)  
-**Versión:** 1.6.0 (Sprints 1–8 verificados contra PostgreSQL 18.1)
+**Sprint actual:** Sprint 9 — Onboarding SaaS (D2), trabajadores, planes y panel plataforma (**COMPLETADO**)  
+**Versión:** 1.7.0 (Backend MVP completo — Sprints 1–9 verificados contra PostgreSQL 18.1)
 
 ---
 
 ## Resumen ejecutivo
 
-Se completaron y verificaron los **Sprints 1 al 8 (backend completo del MVP operativo)** contra PostgreSQL 18.1 real en Windows:
+Se completaron y verificaron los **Sprints 1 al 9 (backend completo del MVP)** contra PostgreSQL 18.1 real en Windows:
 - `docker-compose.yml` validado con Docker Desktop `29.10.2` (puertos configurables `5433`/`6433`).
 - Compilación TypeScript (`npx tsc --noEmit`) **sin errores**.
-- 5 migraciones SQL ejecutadas sin errores sobre `saas_restaurants` (`001`–`005`) con `FORCE ROW LEVEL SECURITY` en todas las tablas multi-tenant (D10).
-- Suite completa de pruebas (`npm test`): **6/6 suites, 44/44 pruebas aprobadas** usando el rol real `saas_app` (sin `SUPERUSER` ni `BYPASSRLS`).
-- Módulos activos y probados: autenticación de personal (`POST /api/auth/login`), mesas y QR (`/api/admin/tables`, `/api/staff/tables`, `/api/public/qr/:token/scan`, `/api/client/session`), catálogo/menú (`/api/client/menu`, `/api/admin/categories`, `/api/admin/products`), pedidos y cocina con aprobación/cancelación/SSE (`/api/client/orders`, `/api/staff/orders`, `/api/kitchen/queue`, `/api/staff/events`, `/api/client/events`), cuentas/pagos/propinas/división/reembolsos (`/api/client/bill*`, `/api/staff/bills*`) y reportes financieros D11 + auditoría (`/api/admin/reports/financial`, `/api/admin/audit-logs`).
+- 6 migraciones SQL ejecutadas limpiamente desde cero sobre `saas_restaurants` (`001`–`006`) con `FORCE ROW LEVEL SECURITY` en todas las tablas multi-tenant (D10).
+- Suite completa de pruebas (`npm test`): **7/7 suites, 49/49 pruebas aprobadas** usando el rol real `saas_app` (sin `SUPERUSER` ni `BYPASSRLS`).
+- Módulos activos y probados: onboarding self-registration + verificación de email (D2), panel SaaS (`platform_admin`), planes y límites (`max_workers`), trabajadores/membresías, autenticación de personal, mesas/QR, sesiones multi-participante (D13), menú digital, pedidos con snapshots (D3), aprobación del mesero (D7), cancelación auditada (D6), notificaciones SSE (D8), cuentas/pagos parciales idempotentes (D4), propinas (D5), división de cuenta (D12), reembolsos, reportes financieros D11 y auditoría.
 - Repositorio sincronizado en GitHub privado: `https://github.com/PonchoSaldana/saas-restaurantes` (rama `main`).
 
 ---
