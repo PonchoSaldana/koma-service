@@ -12,12 +12,29 @@ async function main() {
     process.exit(1);
   }
 
+  const connectionString = process.env.DB_ADMIN_DATABASE_URL || process.env.DATABASE_URL;
+  const parsed = connectionString ? new URL(connectionString) : null;
+  const sslMode = parsed?.searchParams.get('sslmode');
+  const useSsl = process.env.DB_SSL === 'true' || sslMode === 'require' || sslMode === 'verify-full';
   const pool = new Pool({
-    host: process.env.DB_HOST || 'localhost',
-    port: parseInt(process.env.DB_PORT || '5432', 10),
-    user: process.env.DB_ADMIN_USER || 'saas_restaurants',
-    password: process.env.DB_ADMIN_PASSWORD || process.env.DB_PASSWORD || 'change_me_in_production',
-    database: process.env.DB_NAME || 'saas_restaurants',
+    ...(connectionString ? { connectionString } : {}),
+    host: process.env.DB_ADMIN_HOST || process.env.DB_HOST || parsed?.hostname || 'localhost',
+    port: parseInt(process.env.DB_ADMIN_PORT || process.env.DB_PORT || parsed?.port || '5432', 10),
+    user:
+      process.env.DB_ADMIN_USER ||
+      (parsed ? decodeURIComponent(parsed.username) : undefined) ||
+      process.env.DB_USER ||
+      'saas_restaurants',
+    password:
+      process.env.DB_ADMIN_PASSWORD ||
+      (parsed ? decodeURIComponent(parsed.password) : undefined) ||
+      process.env.DB_PASSWORD ||
+      'change_me_in_production',
+    database:
+      process.env.DB_ADMIN_NAME ||
+      process.env.DB_NAME ||
+      (parsed ? decodeURIComponent(parsed.pathname.replace(/^\//, '')) : 'saas_restaurants'),
+    ssl: useSsl ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true' } : undefined,
   });
 
   try {

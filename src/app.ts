@@ -14,6 +14,7 @@ import { onboardingRouter } from './modules/onboarding/routes';
 import { workersRouter } from './modules/restaurant/memberships/routes';
 import { platformRouter } from './modules/platform/routes';
 import { settingsRouter } from './modules/restaurant/settings/routes';
+import { query } from './shared/db/connection';
 
 export function createApp() {
   const app = express();
@@ -56,6 +57,16 @@ export function createApp() {
 
   app.get('/health', (_req: Request, res: Response) => {
     res.status(200).json({ status: 'ok' });
+  });
+
+  // Railway uses this readiness check before routing traffic to a new deployment.
+  app.get('/ready', async (_req: Request, res: Response) => {
+    try {
+      await query('SELECT 1');
+      res.status(200).json({ status: 'ready' });
+    } catch {
+      res.status(503).json({ status: 'not_ready' });
+    }
   });
 
   app.use(authRouter);

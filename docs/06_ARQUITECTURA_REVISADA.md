@@ -26,11 +26,11 @@ Motivo: equipo pequeño, costo operativo bajo, transacciones ACID simples entre 
 | Almacenamiento imágenes | S3 compatible (MinIO local / almacenamiento en VPS) | Sistema de archivos + backup | Fotos de productos, logos, QR para imprimir |
 | Correo transaccional | Servicio gestionado o SMTP propio | SMTP propio | Verificación de email, avisos, restablecimiento |
 | Observabilidad | Logs estructurados + métricas básicas | Logs de archivo + monitoreo del proveedor | Trazabilidad de pagos y auditoría |
-| Hosting (frontend y backend) | **Hostinger VPS** (opción preferida) | VPS de otro proveedor, PaaS | Servidor privado virtual con control total para Node.js + TypeScript + PostgreSQL |
-| Base de datos | PostgreSQL (mismo VPS o plan gestionado de Hostinger) | PostgreSQL self-managed | PostgreSQL como base principal, compatible con RLS y PgBouncer |
-| Contenedores | Docker para organizar servicios y facilitar despliegues | Instalación directa en VPS | Aislamiento de servicios y despliegues repetibles |
+| Hosting (frontend y backend) | **Railway** (despliegue inicial seleccionado) | Hostinger VPS | Despliegue del Dockerfile existente, dominio HTTPS administrado y servicios conectados por red privada; requiere limitar réplicas por SSE y volumen |
+| Base de datos | PostgreSQL privado en Railway | PostgreSQL autogestionado en VPS | Mantiene PostgreSQL/RLS; verificar permisos de roles y usar `saas_app` desde la API |
+| Contenedores | Dockerfile existente en Railway | Docker Compose autogestionado | Mantiene un único contenedor de aplicación y despliegue repetible |
 
-**Decisión por confirmar:** tamaño y recursos del VPS de Hostinger. Se propone decidir antes de la implementación basado en estimación de carga, usuarios concurrentes y presupuesto; el proveedor ya tiene preferencia en Hostinger (D9).
+**Decisión de hosting actualizada:** Railway se seleccionó para el despliegue inicial (D9 actualizado el 16 de diciembre de 2026). El tamaño de los servicios se ajustará después de observar carga, conexiones SSE y uso de imágenes. Las migraciones usarán un usuario administrativo; la aplicación se conectará como `saas_app` para conservar RLS.
 
 ---
 
@@ -213,8 +213,8 @@ Si se pierde la conexión, el cliente recupera el estado al reconectar mediante 
 
 - Lenguaje/framework del backend: **Node.js y TypeScript**.
 - Tiempo real: **SSE recomendado**, si la implementación y configuración del servidor lo permiten (D9).
-- Hosting: **Hostinger VPS** (D9). Backend Node.js + TypeScript en VPS, PostgreSQL como base de datos principal.
-- Tamaño y recursos del VPS: **pendiente** hasta estimar carga, usuarios concurrentes y presupuesto (D9).
+- Hosting: **Railway** (D9). Backend Node.js + TypeScript en Docker y PostgreSQL privado como servicio separado.
+- Capacidad de servicios Railway: **pendiente** hasta observar carga, concurrencia y presupuesto (D9).
 - Impuestos: **incluidos en el precio por defecto**, configurables por restaurante.
 - Métodos de pago MVP: **efectivo, tarjeta (terminal física), transferencia, otros**. Sin pasarela de pago en línea.
 - Propinas: **opcionales**, importes fijos o porcentajes, almacenadas separadas del consumo, asociadas al pago.
@@ -228,6 +228,6 @@ Si se pierde la conexión, el cliente recupera el estado al reconectar mediante 
 
 ### Pendientes
 
-1. Tamaño y recursos del VPS de Hostinger — pendiente estimación de carga, usuarios concurrentes y presupuesto (D9).
+1. Tamaño y recursos de los servicios Railway — pendiente estimación de carga, usuarios concurrentes y presupuesto (D9).
 2. Impresión de comandas en cocina desde el inicio — pendiente definir.
 3. Validación legal externa LFPDPPP antes de publicar aviso de privacidad — pendiente.

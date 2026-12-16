@@ -61,6 +61,7 @@ export function WaiterPage() {
     const reload = () => {
       void loadAll();
     };
+    es.onopen = reload;
     es.addEventListener('order.created', reload);
     es.addEventListener('order.status_changed', reload);
     es.addEventListener('bill.requested', reload);

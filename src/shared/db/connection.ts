@@ -16,32 +16,41 @@ export interface DatabaseConfig {
 }
 
 function buildConfigFromEnv(prefix: string = 'DB'): DatabaseConfig {
-  const databaseUrl = prefix === 'DB' && !process.env.DB_HOST ? process.env.DATABASE_URL : undefined;
-  if (databaseUrl) {
-    const parsed = new URL(databaseUrl);
-    const sslMode = parsed.searchParams.get('sslmode');
-    const useSsl = process.env.DB_SSL === 'true' || sslMode === 'require' || sslMode === 'verify-full';
-    return {
-      host: parsed.hostname,
-      port: parseInt(parsed.port || '5432', 10),
-      user: decodeURIComponent(parsed.username),
-      password: decodeURIComponent(parsed.password),
-      database: parsed.pathname.replace(/^\//, ''),
-      ssl: useSsl ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true' } : undefined,
-      max: parseInt(process.env.DB_MAX_CONNECTIONS || '10', 10),
-      idleTimeoutMillis: parseInt(process.env.DB_IDLE_TIMEOUT_MS || '30000', 10),
-      connectionTimeoutMillis: parseInt(process.env.DB_CONNECTION_TIMEOUT_MS || '5000', 10),
-    };
-  }
-
-  const useSsl = process.env.DB_SSL === 'true';
+  // Railway supplies DATABASE_URL for the database owner by default. Allow DB_*
+  // values to override its individual fields so the app can connect as saas_app
+  // without losing the private host/port supplied in that URL.
+  const databaseUrl = prefix === 'DB' ? process.env.DATABASE_URL : undefined;
+  const parsed = databaseUrl ? new URL(databaseUrl) : undefined;
+  const sslMode = parsed?.searchParams.get('sslmode');
+  const useSsl = process.env.DB_SSL === 'true' || sslMode === 'require' || sslMode === 'verify-full';
   return {
-    host: process.env[`${prefix}_HOST`] || (prefix === 'DB' ? process.env.PGHOST : undefined) || 'localhost',
-    port: parseInt(process.env[`${prefix}_PORT`] || (prefix === 'DB' ? process.env.PGPORT : undefined) || '5432', 10),
-    user: process.env[`${prefix}_USER`] || (prefix === 'DB' ? process.env.PGUSER : undefined) || 'saas_app',
+    host:
+      process.env[`${prefix}_HOST`] ||
+      (prefix === 'DB' ? process.env.PGHOST : undefined) ||
+      parsed?.hostname ||
+      'localhost',
+    port: parseInt(
+      process.env[`${prefix}_PORT`] ||
+        (prefix === 'DB' ? process.env.PGPORT : undefined) ||
+        parsed?.port ||
+        '5432',
+      10
+    ),
+    user:
+      process.env[`${prefix}_USER`] ||
+      (prefix === 'DB' ? process.env.PGUSER : undefined) ||
+      (parsed ? decodeURIComponent(parsed.username) : undefined) ||
+      'saas_app',
     password:
-      process.env[`${prefix}_PASSWORD`] || (prefix === 'DB' ? process.env.PGPASSWORD : undefined) || 'change_me_in_production',
-    database: process.env[`${prefix}_NAME`] || (prefix === 'DB' ? process.env.PGDATABASE : undefined) || 'saas_restaurants',
+      process.env[`${prefix}_PASSWORD`] ||
+      (prefix === 'DB' ? process.env.PGPASSWORD : undefined) ||
+      (parsed ? decodeURIComponent(parsed.password) : undefined) ||
+      'change_me_in_production',
+    database:
+      process.env[`${prefix}_NAME`] ||
+      (prefix === 'DB' ? process.env.PGDATABASE : undefined) ||
+      (parsed ? decodeURIComponent(parsed.pathname.replace(/^\//, '')) : undefined) ||
+      'saas_restaurants',
     ssl: useSsl ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true' } : undefined,
     max: parseInt(process.env.DB_MAX_CONNECTIONS || '10', 10),
     idleTimeoutMillis: parseInt(process.env.DB_IDLE_TIMEOUT_MS || '30000', 10),

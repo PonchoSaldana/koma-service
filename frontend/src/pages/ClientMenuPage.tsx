@@ -166,6 +166,14 @@ export function ClientMenuPage() {
       void loadBill();
     };
 
+    // EventSource reconnects automatically after network loss or a Railway redeploy.
+    // Refresh authoritative state on every open so missed events do not leave stale UI.
+    es.onopen = () => {
+      void loadMenu();
+      void loadOrders();
+      void loadBill();
+    };
+
     es.addEventListener('order.created', onOrderEvent);
     es.addEventListener('order.status_changed', onOrderEvent);
     es.addEventListener('product.availability_changed', onProductEvent);

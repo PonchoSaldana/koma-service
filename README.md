@@ -76,18 +76,6 @@ El repositorio incluye el archivo [amplify.yml](amplify.yml) configurado para mo
 
 ---
 
-## Despliegue completo en Railway (Docker)
+## Preparación de despliegue en Railway
 
-El repositorio incluye un [Dockerfile](Dockerfile) multi-stage y [.dockerignore](.dockerignore) que compilan el frontend (`frontend/dist`) y el backend (`dist/`), sirviendo todo desde el mismo servidor Express (sin problemas de CORS ni cookies entre dominios):
-
-1. En **Railway**, crea un proyecto nuevo conectando este repositorio de GitHub y agrega un servicio **PostgreSQL**.
-2. En el servicio de la app, Railway detectará automáticamente el `Dockerfile` en la raíz.
-3. Configura las variables de entorno en Railway:
-   - `DATABASE_URL` (referencia al servicio PostgreSQL de Railway, o bien `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`).
-   - `JWT_ACCESS_SECRET` y `JWT_REFRESH_SECRET` (cadenas aleatorias largas).
-   - `CORS_ORIGIN`: tu dominio público de Railway (ej. `https://tu-app.up.railway.app`).
-   - `NODE_ENV=production`.
-4. Ejecuta las migraciones `migrations/001_*.sql` a `migrations/010_*.sql` en la base PostgreSQL de Railway y crea tu Superadmin con:
-   ```bash
-   node scripts/create-superadmin.js "tu-correo@dominio.com" "TuPasswordSegura123!" "Tu Nombre"
-   ```
+El [Dockerfile](Dockerfile) compila el backend y el frontend en una imagen, y Express sirve ambos desde el mismo origen. La configuración y la secuencia segura de preparación están en [docs/13_DESPLIEGUE_RAILWAY.md](docs/13_DESPLIEGUE_RAILWAY.md). La guía no ejecuta migraciones ni despliega automáticamente.

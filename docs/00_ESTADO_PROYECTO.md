@@ -34,7 +34,7 @@ Se completó y verificó la plataforma **Koma** (backend + frontend MVP) contra 
 | D6 | Cancelaciones | Cliente solicita, mesero autoriza, registro de quién/quién/motivo, sin borrar historial |
 | D7 | Aprobación de pedidos | Requerida del mesero antes de cocina (`pending → accepted`), registro de quién aprobó |
 | D8 | Mecanismo de tiempo real | SSE recomendado para notificaciones servidor→cliente/cocina/admin. WebSockets solo si hay necesidad bidireccional que SSE no cubre. |
-| D9 | Proveedor de hosting y base de datos | Hostinger (VPS preferido). Backend Node.js + TypeScript, PostgreSQL principal, SSE si el servidor lo permite, Docker para servicios. No se asume plan específico contratado. Tamaño del VPS pendiente de estimación de carga, usuarios concurrentes y presupuesto. |
+| D9 | Proveedor de hosting y base de datos | Railway seleccionado para el despliegue inicial. Monolito Node.js + TypeScript en Docker, PostgreSQL Railway privado, SSE con una réplica y volumen persistente de imágenes para el piloto. Capacidad final pendiente de medir carga, usuarios concurrentes y presupuesto. |
 | D10 | FORCE RLS en tablas críticas | Aprobado. Activar `FORCE ROW LEVEL SECURITY` en tablas multi-tenant. Rol de aplicación no elude RLS. |
 | D11 | Alcance del reporte de utilidad estimada | Mostrar solo con costos suficientes y confiables. Diferenciar ventas, costos y utilidad estimada. No presentar como resultado contable definitivo. |
 | D12 | División de cuenta en el MVP | Aprobada. Clientes pagan por separado, selección de productos/cantidades por persona, pagos parciales, idempotencia, trazabilidad, importe personalizado permitido. |

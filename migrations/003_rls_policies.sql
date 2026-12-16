@@ -25,7 +25,13 @@ END
 $$;
 
 -- Conceder privilegios mínimos al rol de aplicación
-GRANT CONNECT ON DATABASE saas_restaurants TO saas_app;
+-- Railway and other managed PostgreSQL services may use a database name other
+-- than saas_restaurants. Resolve the current database instead of hard-coding it.
+DO $$
+BEGIN
+    EXECUTE format('GRANT CONNECT ON DATABASE %I TO saas_app', current_database());
+END
+$$;
 GRANT USAGE ON SCHEMA public TO saas_app;
 
 -- ============================================================

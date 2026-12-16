@@ -293,3 +293,13 @@ Todos los archivos listados en esta bitácora fueron creados o modificados y gua
 4. **Despliegue y seguridad (`amplify.yml`, `frontend/src/lib/api.ts`):**
    - Agregado `amplify.yml` con `appRoot: frontend` y cabeceras HTTP de seguridad, más soporte opcional de `VITE_API_BASE_URL` en `apiRequest`.
    - Auditoría `web-security-guard` aprobada (0 `console.*`, 0 `localStorage`/`sessionStorage`, consultas SQL parametrizadas, `helmet`, `cors` estricto y `rateLimit`).
+
+## Preparación de despliegue Railway (16 de diciembre de 2026)
+
+1. Actualizada D9: Railway queda seleccionado para el despliegue inicial; monolito, PostgreSQL y estrategia RLS se conservan.
+2. Agregado `railway.toml` con Dockerfile raíz, readiness `/ready` y política de reinicio por fallo.
+3. Añadido `/ready` para comprobar conectividad PostgreSQL; `/health` se conserva como liveness.
+4. La configuración de `pg` permite usar referencias de host/puerto/base Railway junto con credenciales explícitas de `saas_app`.
+5. `003_rls_policies.sql` ya no fija el nombre de base de datos al otorgar `CONNECT`; el script de Superadmin acepta URL administrativa.
+6. Las vistas operativas y de cliente resincronizan el estado al abrir o reconectar SSE.
+7. Documentada la preparación en `docs/13_DESPLIEGUE_RAILWAY.md`. No se ejecutaron migraciones ni despliegues.

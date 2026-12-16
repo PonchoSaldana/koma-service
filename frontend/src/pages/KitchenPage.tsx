@@ -34,6 +34,7 @@ export function KitchenPage() {
     const reload = () => {
       void loadQueue();
     };
+    es.onopen = reload;
     es.addEventListener('order.created', reload);
     es.addEventListener('order.status_changed', reload);
     return () => es.close();
