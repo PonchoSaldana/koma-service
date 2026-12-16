@@ -25,6 +25,7 @@ import { formatCurrency, ORDER_STATUS_LABEL } from '../lib/format';
 interface Category {
   id: string;
   name: string;
+  is_active?: boolean;
 }
 
 interface Product {
@@ -105,6 +106,8 @@ export function AdminPage() {
 
   // Form states
   const [catName, setCatName] = useState('');
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [deleteCategoryTarget, setDeleteCategoryTarget] = useState<Category | null>(null);
   const [prodName, setProdName] = useState('');
   const [prodDescription, setProdDescription] = useState('');
   const [prodPrice, setProdPrice] = useState('');
@@ -256,21 +259,55 @@ export function AdminPage() {
 
   const handleCreateCategory = async (e: FormEvent) => {
     e.preventDefault();
+    const currentEdit = editingCategory;
     try {
-      await apiRequest('/api/admin/categories', {
-        method: 'POST',
-        body: JSON.stringify({ name: catName }),
+      await apiRequest(currentEdit ? `/api/admin/categories/${currentEdit.id}` : '/api/admin/categories', {
+        method: currentEdit ? 'PATCH' : 'POST',
+        body: JSON.stringify({ name: catName.trim() }),
       });
       setCatName('');
-      notify('Categoría creada.');
+      setEditingCategory(null);
+      notify(currentEdit ? 'Categoría actualizada.' : 'Categoría creada.');
     } catch (err) {
-      notify(err instanceof ApiError ? err.message : 'Error al crear categoría.');
+      notify(err instanceof ApiError ? err.message : 'No se pudo guardar la categoría.');
       return;
     }
     try {
       await loadMenu();
     } catch {
       notify('La categoría se guardó, pero no se pudo actualizar el catálogo. Revisa la conexión y las migraciones de PostgreSQL.');
+    }
+  };
+
+  const handleArchiveCategory = async () => {
+    if (!deleteCategoryTarget) return;
+    try {
+      await apiRequest(`/api/admin/categories/${deleteCategoryTarget.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_active: false }),
+      });
+      if (editingCategory?.id === deleteCategoryTarget.id) {
+        setEditingCategory(null);
+        setCatName('');
+      }
+      setDeleteCategoryTarget(null);
+      await loadMenu();
+      notify('Categoría archivada. Ya no aparece en el menú y puedes reactivarla después.');
+    } catch (err) {
+      notify(err instanceof ApiError ? err.message : 'No se pudo archivar la categoría.');
+    }
+  };
+
+  const handleToggleCategory = async (category: Category) => {
+    try {
+      await apiRequest(`/api/admin/categories/${category.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_active: category.is_active === false }),
+      });
+      await loadMenu();
+      notify(category.is_active === false ? 'Categoría reactivada.' : 'Categoría archivada.');
+    } catch (err) {
+      notify(err instanceof ApiError ? err.message : 'No se pudo actualizar la categoría.');
     }
   };
 
@@ -555,20 +592,71 @@ export function AdminPage() {
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="space-y-5">
               <form onSubmit={handleCreateCategory} className="koma-card rounded-3xl p-5 space-y-3">
-                <h2 className="font-display text-base font-bold">Nueva categoría</h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-base font-bold">{editingCategory ? 'Editar categoría' : 'Categorías del menú'}</h2>
+                  {editingCategory && (
+                    <button type="button" onClick={() => { setEditingCategory(null); setCatName(''); }} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-[#52525B] hover:bg-[#F9F8F6]">
+                      Cancelar
+                    </button>
+                  )}
+                </div>
                 <input
                   required
+                  maxLength={120}
                   value={catName}
                   onChange={(e) => setCatName(e.target.value)}
-                  placeholder="Ej. Entradas, Bebidas"
+                  placeholder={editingCategory ? 'Nombre de la categoría' : 'Ej. Entradas, Bebidas'}
                   className="w-full min-h-[42px] rounded-xl border border-[#E5E3DF] px-3 text-sm"
                 />
                 <button
                   type="submit"
                   className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1C1D1F] text-white text-xs font-semibold cursor-pointer"
                 >
-                  <Plus className="h-4 w-4" /> Crear categoría
+                  {editingCategory ? <Pencil className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                  {editingCategory ? 'Guardar categoría' : 'Agregar categoría'}
                 </button>
+                <div className="space-y-2 border-t border-[#E5E4E0] pt-3">
+                  <p className="text-xs font-semibold text-[#71717A]">Categorías existentes</p>
+                  {categories.length === 0 ? (
+                    <p className="text-xs text-[#71717A]">Todavía no hay categorías.</p>
+                  ) : categories.map((category) => {
+                    const active = category.is_active !== false;
+                    return (
+                      <div key={category.id} className="flex min-w-0 items-center gap-2 rounded-xl bg-[#F9F8F6] px-3 py-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium">{category.name}</p>
+                          {!active && <p className="text-[11px] text-[#71717A]">Archivada</p>}
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={`Editar categoría ${category.name}`}
+                          onClick={() => { setEditingCategory(category); setCatName(category.name); }}
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#52525B] hover:bg-white hover:text-[#E85D2A]"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        {active ? (
+                          <button
+                            type="button"
+                            aria-label={`Archivar categoría ${category.name}`}
+                            onClick={() => setDeleteCategoryTarget(category)}
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#52525B] hover:bg-white hover:text-red-600"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleCategory(category)}
+                            className="min-h-9 shrink-0 rounded-lg px-2 text-xs font-semibold text-[#C94A1C] hover:bg-white"
+                          >
+                            Reactivar
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </form>
 
               <form id="product-form" onSubmit={handleCreateProduct} className="koma-card scroll-mt-24 space-y-3 rounded-3xl p-5">
@@ -632,7 +720,7 @@ export function AdminPage() {
                   <option value="">Sin categoría</option>
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name}
+                      {c.name}{c.is_active === false ? ' (archivada)' : ''}
                     </option>
                   ))}
                 </select>
@@ -1159,6 +1247,16 @@ export function AdminPage() {
         tone="danger"
         onConfirm={confirmDeleteProduct}
         onCancel={() => setDeleteProductTarget(null)}
+      />
+
+      <ActionModal
+        open={Boolean(deleteCategoryTarget)}
+        title="Archivar categoría"
+        description={`¿Quieres archivar "${deleteCategoryTarget?.name || ''}"? Dejará de mostrarse como categoría del menú público. Los platillos y pedidos históricos se conservan; puedes reactivarla después.`}
+        confirmLabel="Sí, archivar"
+        tone="danger"
+        onConfirm={handleArchiveCategory}
+        onCancel={() => setDeleteCategoryTarget(null)}
       />
 
       <ActionModal

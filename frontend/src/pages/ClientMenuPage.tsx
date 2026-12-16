@@ -189,16 +189,28 @@ export function ClientMenuPage() {
     window.setTimeout(() => setToast(null), 3500);
   };
 
+  // Evita categorías duplicadas visualmente y permite mostrar sus productos juntos.
+  const categoryOptions = useMemo(() => {
+    const groups = new Map<string, { label: string; ids: Set<string> }>();
+    for (const category of categories) {
+      const key = category.name.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const group = groups.get(key) || { label: category.name.trim(), ids: new Set<string>() };
+      group.ids.add(category.id);
+      groups.set(key, group);
+    }
+    return Array.from(groups, ([key, group]) => ({ key, label: group.label, ids: [...group.ids] }));
+  }, [categories]);
+
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
-      if (selectedCategory !== 'all' && p.category_id !== selectedCategory) return false;
+      if (selectedCategory !== 'all' && !categoryOptions.find((option) => option.key === selectedCategory)?.ids.includes(p.category_id || '')) return false;
       if (q && !p.name.toLowerCase().includes(q) && !(p.description || '').toLowerCase().includes(q)) {
         return false;
       }
       return true;
     });
-  }, [products, selectedCategory, search]);
+  }, [products, selectedCategory, search, categoryOptions]);
 
   const cartItems = useMemo(() => {
     return Object.entries(cart)
@@ -349,23 +361,27 @@ export function ClientMenuPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FFFFFF] pb-28 text-[#18181B]">
+    <div className="min-h-screen bg-[#FAF9F7] pb-28 text-[#18181B]">
       {/* Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[#E5E4E0] bg-[#FFFFFF]/92 backdrop-blur-md">
-        <div className="mx-auto max-w-lg px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <img src="/brand/koma-orange.webp" alt="Koma" className="h-9 w-9 rounded-xl object-cover" />
-            <div>
-              <p className="font-display text-sm font-bold leading-tight text-[#18181B]">{tableName}</p>
-              <p className="text-xs text-[#52525B]">Menú digital Koma</p>
+        <div className="mx-auto max-w-5xl px-4 py-3 sm:px-6">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <img src="/brand/koma-orange.webp" alt="Koma" className="h-11 w-11 shrink-0 rounded-2xl object-cover" />
+              <div className="min-w-0">
+                <p className="font-display truncate text-sm font-bold leading-tight text-[#18181B]">{tableName}</p>
+                <p className="text-xs text-[#71717A]">Menú digital Koma</p>
+              </div>
             </div>
+            <span className="hidden rounded-full bg-[#FFF1EA] px-3 py-1 text-xs font-semibold text-[#B9471E] sm:inline-flex">Pide desde tu mesa</span>
           </div>
 
-          <div className="flex items-center gap-1 rounded-2xl bg-[#F9F8F6] p-1 border border-[#E5E4E0]">
+          <nav aria-label="Secciones de la mesa" className="mt-3 grid grid-cols-3 gap-1 rounded-2xl border border-[#E8E5E1] bg-[#F3F1EE] p-1 sm:mt-4 sm:inline-flex sm:w-auto">
             <button
               type="button"
               onClick={() => setTab('menu')}
-              className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-3 text-xs font-semibold cursor-pointer transition-colors ${
+              aria-current={tab === 'menu' ? 'page' : undefined}
+              className={`min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold cursor-pointer transition-colors sm:px-5 ${
                 tab === 'menu' ? 'bg-[#E85D2A] text-white' : 'text-[#52525B]'
               }`}
             >
@@ -378,12 +394,13 @@ export function ClientMenuPage() {
                 setTab('orders');
                 void loadOrders();
               }}
-              className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-3 text-xs font-semibold cursor-pointer transition-colors ${
+              aria-current={tab === 'orders' ? 'page' : undefined}
+              className={`min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold cursor-pointer transition-colors sm:px-5 ${
                 tab === 'orders' ? 'bg-[#E85D2A] text-white' : 'text-[#52525B]'
               }`}
             >
               <ClipboardList className="h-3.5 w-3.5" />
-              Pedidos {orders.length > 0 ? `(${orders.length})` : ''}
+              Pedidos {orders.length > 0 ? <span className="ml-0.5 rounded-full bg-black/10 px-1.5 py-0.5 text-[10px]">{orders.length}</span> : ''}
             </button>
             <button
               type="button"
@@ -391,14 +408,15 @@ export function ClientMenuPage() {
                 setTab('bill');
                 void loadBill();
               }}
-              className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-3 text-xs font-semibold cursor-pointer transition-colors ${
+              aria-current={tab === 'bill' ? 'page' : undefined}
+              className={`min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold cursor-pointer transition-colors sm:px-5 ${
                 tab === 'bill' ? 'bg-[#E85D2A] text-white' : 'text-[#52525B]'
               }`}
             >
               <Receipt className="h-3.5 w-3.5" />
               Cuenta
             </button>
-          </div>
+          </nav>
         </div>
       </header>
 
@@ -409,9 +427,14 @@ export function ClientMenuPage() {
         </div>
       )}
 
-      <main className="mx-auto max-w-lg px-4 pt-4 space-y-4">
+      <main className="mx-auto max-w-5xl px-4 pt-6 sm:px-6 sm:pt-8">
         {tab === 'menu' && (
           <>
+            <div className="mb-5 sm:mb-6">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#C94A1C]">Menú de {tableName}</p>
+              <h1 className="mt-1 font-display text-2xl font-bold tracking-tight sm:text-3xl">¿Qué se te antoja?</h1>
+              <p className="mt-1 text-sm text-[#71717A]">Elige tus platillos y envía tu pedido cuando estés listo.</p>
+            </div>
             <div className="relative">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5A5D62]" />
               <input
@@ -420,12 +443,12 @@ export function ClientMenuPage() {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar platillos o bebidas..."
                 aria-label="Buscar productos"
-                className="w-full min-h-[44px] rounded-2xl border border-[#E5E3DF] bg-white pl-10 pr-4 text-sm focus:border-[#E85D2A] focus:outline-none"
+                className="w-full min-h-[52px] rounded-2xl border border-[#E5E3DF] bg-white pl-11 pr-4 text-sm shadow-sm focus:border-[#E85D2A] focus:outline-none focus:ring-4 focus:ring-[#E85D2A]/10"
               />
             </div>
 
             {categories.length > 0 && (
-              <div className="flex gap-2 overflow-x-auto pb-1">
+              <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
                 <button
                   type="button"
                   onClick={() => setSelectedCategory('all')}
@@ -437,18 +460,18 @@ export function ClientMenuPage() {
                 >
                   Todo
                 </button>
-                {categories.map((cat) => (
+                {categoryOptions.map((cat) => (
                   <button
-                    key={cat.id}
+                    key={cat.key}
                     type="button"
-                    onClick={() => setSelectedCategory(cat.id)}
+                    onClick={() => setSelectedCategory(cat.key)}
                     className={`min-h-[38px] shrink-0 rounded-full px-4 text-xs font-semibold cursor-pointer ${
-                      selectedCategory === cat.id
+                      selectedCategory === cat.key
                         ? 'bg-[#E85D2A] text-white'
                         : 'bg-white border border-[#E5E3DF] text-[#5A5D62]'
                     }`}
                   >
-                    {cat.name}
+                    {cat.label}
                   </button>
                 ))}
               </div>
@@ -459,36 +482,36 @@ export function ClientMenuPage() {
                 No hay productos disponibles en esta categoría.
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
                 {filteredProducts.map((product) => {
                   const qty = cart[product.id] || 0;
                   const img = sanitizeUrl(product.image_url);
                   return (
                     <article
                       key={product.id}
-                      className="koma-card rounded-2xl p-3.5 flex items-center gap-3.5"
+                      className="koma-card flex min-w-0 items-center gap-3 rounded-3xl border border-[#EAE7E3] bg-white p-3 shadow-sm transition-shadow hover:shadow-md sm:items-start sm:gap-4 sm:p-4"
                     >
                       {img && (
                         <img
                           src={img}
                           alt={product.name}
-                          className="h-20 w-20 shrink-0 rounded-xl object-cover bg-[#F3F2F0]"
+                          className="h-20 w-20 shrink-0 rounded-2xl object-cover bg-[#F3F2F0] sm:h-24 sm:w-24"
                           loading="lazy"
                         />
                       )}
-                      <div className="flex-1 min-w-0">
-                        <h2 className="font-display text-sm font-bold truncate">{product.name}</h2>
+                      <div className="min-w-0 flex-1">
+                        <h2 className="font-display line-clamp-2 text-sm font-bold leading-snug sm:text-base">{product.name}</h2>
                         {product.description && (
-                          <p className="text-xs text-[#5A5D62] line-clamp-2 mt-0.5">
+                          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#71717A]">
                             {product.description}
                           </p>
                         )}
-                        <p className="mt-1.5 text-sm font-bold text-[#1C1D1F]">
+                        <p className="mt-2 text-base font-bold text-[#1C1D1F]">
                           {formatCurrency(product.price)}
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex shrink-0 items-center gap-1.5 self-center sm:self-end">
                         {qty > 0 && (
                           <>
                             <button
