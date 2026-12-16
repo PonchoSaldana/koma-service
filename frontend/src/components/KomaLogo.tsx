@@ -5,7 +5,7 @@ interface KomaLogoProps {
 }
 
 const LOGO_MAP: Record<NonNullable<KomaLogoProps['variant']>, string> = {
-  principal: '/brand/koma-logo-principal.webp',
+  principal: '/brand/koma-sinfondo.png',
   orange: '/brand/koma-orange.webp',
   black: '/brand/koma-black.webp',
   pwa: '/brand/koma-logo-pwa.webp',
@@ -14,7 +14,7 @@ const LOGO_MAP: Record<NonNullable<KomaLogoProps['variant']>, string> = {
 
 export function KomaLogo({
   variant = 'principal',
-  className = 'h-9 w-auto object-contain',
+  className = 'h-14 w-auto object-contain',
   alt = 'Koma — Software para Restaurantes',
 }: KomaLogoProps) {
   return <img src={LOGO_MAP[variant]} alt={alt} className={className} />;

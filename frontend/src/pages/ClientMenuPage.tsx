@@ -251,24 +251,24 @@ export function ClientMenuPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F3F2F0] pb-28">
+    <div className="min-h-screen bg-[#FFFFFF] pb-28 text-[#18181B]">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#E5E3DF] bg-[#F3F2F0]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-[#E5E4E0] bg-[#FFFFFF]/92 backdrop-blur-md">
         <div className="mx-auto max-w-lg px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <img src="/brand/koma-orange.webp" alt="Koma" className="h-9 w-9 rounded-xl object-cover" />
             <div>
-              <p className="font-display text-sm font-bold leading-tight">{tableName}</p>
-              <p className="text-xs text-[#5A5D62]">Menú digital Koma</p>
+              <p className="font-display text-sm font-bold leading-tight text-[#18181B]">{tableName}</p>
+              <p className="text-xs text-[#52525B]">Menú digital Koma</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1 rounded-2xl bg-white p-1 border border-[#E5E3DF]">
+          <div className="flex items-center gap-1 rounded-2xl bg-[#F9F8F6] p-1 border border-[#E5E4E0]">
             <button
               type="button"
               onClick={() => setTab('menu')}
               className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-3 text-xs font-semibold cursor-pointer transition-colors ${
-                tab === 'menu' ? 'bg-[#1C1D1F] text-white' : 'text-[#5A5D62]'
+                tab === 'menu' ? 'bg-[#E85D2A] text-white' : 'text-[#52525B]'
               }`}
             >
               <UtensilsCrossed className="h-3.5 w-3.5" />
@@ -281,7 +281,7 @@ export function ClientMenuPage() {
                 void loadOrders();
               }}
               className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-3 text-xs font-semibold cursor-pointer transition-colors ${
-                tab === 'orders' ? 'bg-[#1C1D1F] text-white' : 'text-[#5A5D62]'
+                tab === 'orders' ? 'bg-[#E85D2A] text-white' : 'text-[#52525B]'
               }`}
             >
               <ClipboardList className="h-3.5 w-3.5" />
@@ -294,7 +294,7 @@ export function ClientMenuPage() {
                 void loadBill();
               }}
               className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-3 text-xs font-semibold cursor-pointer transition-colors ${
-                tab === 'bill' ? 'bg-[#1C1D1F] text-white' : 'text-[#5A5D62]'
+                tab === 'bill' ? 'bg-[#E85D2A] text-white' : 'text-[#52525B]'
               }`}
             >
               <Receipt className="h-3.5 w-3.5" />
@@ -435,7 +435,17 @@ export function ClientMenuPage() {
                       <p className="font-display text-sm font-bold">{order.folio}</p>
                       <p className="text-xs text-[#5A5D62]">{formatTimeAgo(order.created_at)}</p>
                     </div>
-                    <span className="rounded-full bg-[#F3F2F0] px-3 py-1 text-xs font-semibold text-[#1C1D1F]">
+                    <span
+                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                        order.status === 'ready' || order.status === 'delivered'
+                          ? 'bg-[#16A34A]/10 text-[#16A34A]'
+                          : order.status === 'cancelled'
+                            ? 'bg-[#DC2626]/10 text-[#DC2626]'
+                            : order.status === 'in_preparing' || order.status === 'pending'
+                              ? 'bg-[#D97706]/10 text-[#D97706]'
+                              : 'bg-[#FFF3EE] text-[#C94A1C]'
+                      }`}
+                    >
                       {ORDER_STATUS_LABEL[order.status] || order.status}
                     </span>
                   </div>

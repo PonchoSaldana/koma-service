@@ -432,8 +432,8 @@ export function AdminPage() {
                         onClick={() => handleToggleProduct(p)}
                         className={`min-h-[36px] rounded-xl px-3 text-xs font-semibold cursor-pointer ${
                           p.is_available
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-red-50 text-red-700'
+                            ? 'bg-[#16A34A]/10 text-[#16A34A]'
+                            : 'bg-[#DC2626]/10 text-[#DC2626]'
                         }`}
                       >
                         {p.is_available ? 'Disponible' : 'Agotado'}
@@ -616,7 +616,7 @@ export function AdminPage() {
                     </div>
                     <span
                       className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                        w.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'
+                        w.is_active ? 'bg-[#16A34A]/10 text-[#16A34A]' : 'bg-[#DC2626]/10 text-[#DC2626]'
                       }`}
                     >
                       {w.is_active ? 'Activo' : 'Inactivo'}
@@ -637,9 +637,9 @@ export function AdminPage() {
                   {formatCurrency(report.registered_sales)}
                 </p>
               </div>
-              <div className="koma-card rounded-2xl p-4">
-                <p className="text-xs text-[#5A5D62]">Cobros efectivos</p>
-                <p className="font-display text-xl font-bold mt-1 text-emerald-700">
+              <div className="koma-surface-card rounded-2xl p-4">
+                <p className="text-xs text-[#52525B]">Cobros efectivos</p>
+                <p className="font-display text-xl font-bold mt-1 text-[#16A34A]">
                   {formatCurrency(report.collections)}
                 </p>
               </div>

@@ -58,7 +58,7 @@ export function KitchenPage() {
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-2xl bg-[#E85D2A]/10 text-[#E85D2A] inline-flex items-center justify-center">
+            <div className="h-11 w-11 rounded-2xl bg-[#FFF3EE] text-[#E85D2A] inline-flex items-center justify-center">
               <ChefHat className="h-5 w-5" />
             </div>
             <div>
@@ -111,10 +111,10 @@ export function KitchenPage() {
                   <span
                     className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${
                       order.status === 'accepted'
-                        ? 'bg-amber-50 text-amber-800'
+                        ? 'bg-[#FFF3EE] text-[#C94A1C]'
                         : order.status === 'in_preparing'
-                          ? 'bg-orange-100 text-[#E85D2A]'
-                          : 'bg-emerald-50 text-emerald-700'
+                          ? 'bg-[#D97706]/10 text-[#D97706]'
+                          : 'bg-[#16A34A]/10 text-[#16A34A]'
                     }`}
                   >
                     {ORDER_STATUS_LABEL[order.status]}
@@ -153,7 +153,7 @@ export function KitchenPage() {
                   <button
                     type="button"
                     onClick={() => updateStatus(order.id, 'ready')}
-                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 cursor-pointer"
+                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#16A34A] text-white text-sm font-semibold hover:bg-[#15803D] cursor-pointer transition-colors"
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     Marcar listo

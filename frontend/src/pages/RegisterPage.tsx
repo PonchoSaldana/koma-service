@@ -71,14 +71,14 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F3F2F0] px-4 py-8 sm:px-6">
+    <div className="min-h-screen bg-[#F9F8F6] px-4 py-8 sm:px-6 text-[#18181B]">
       <div className="mx-auto max-w-xl space-y-6">
         <div className="flex items-center justify-between">
-          <Link to="/" className="inline-flex items-center gap-2 text-sm font-medium text-[#5A5D62] hover:text-[#1C1D1F]">
+          <Link to="/" className="inline-flex items-center gap-2 text-sm font-medium text-[#52525B] hover:text-[#18181B]">
             <ArrowLeft className="h-4 w-4" />
             Volver al inicio
           </Link>
-          <KomaLogo variant="principal" className="h-8 w-auto" />
+          <KomaLogo variant="principal" className="h-12 w-auto object-contain" />
         </div>
 
         <div className="koma-card rounded-3xl p-6 sm:p-8">
@@ -212,7 +212,7 @@ export function RegisterPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#E85D2A] px-5 py-3 text-base font-semibold text-white hover:bg-[#D24E1E] disabled:opacity-60 transition-colors cursor-pointer"
+                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#E85D2A] px-5 py-3 text-base font-semibold text-white hover:bg-[#C94A1C] disabled:opacity-60 transition-colors cursor-pointer"
               >
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 Crear restaurante

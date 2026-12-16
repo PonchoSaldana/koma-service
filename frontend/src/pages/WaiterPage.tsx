@@ -184,13 +184,13 @@ export function WaiterPage() {
                 <div className="flex items-center justify-between">
                   <span className="font-display font-bold text-sm">{t.name}</span>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                       t.current_session_id
-                        ? 'bg-[#E85D2A]/15 text-[#E85D2A]'
-                        : 'bg-emerald-50 text-emerald-700'
+                        ? 'bg-[#2563EB]/10 text-[#2563EB]'
+                        : 'bg-[#16A34A]/10 text-[#16A34A]'
                     }`}
                   >
-                    {t.current_session_id ? 'Ocupada' : 'Libre'}
+                    {t.current_session_id ? 'Mesa Ocupada' : 'Libre'}
                   </span>
                 </div>
                 {t.current_session_id && (
@@ -236,7 +236,7 @@ export function WaiterPage() {
                     <button
                       type="button"
                       onClick={() => approve(o.id)}
-                      className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#E85D2A] text-white text-xs font-semibold cursor-pointer"
+                      className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#E85D2A] hover:bg-[#C94A1C] text-white text-xs font-semibold cursor-pointer transition-colors"
                     >
                       <Check className="h-4 w-4" />
                       Aprobar a cocina
@@ -244,7 +244,7 @@ export function WaiterPage() {
                     <button
                       type="button"
                       onClick={() => cancel(o.id)}
-                      className="min-h-[42px] inline-flex items-center justify-center rounded-xl border border-[#E5E3DF] px-3 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+                      className="min-h-[42px] inline-flex items-center justify-center rounded-xl border border-[#E5E4E0] px-3 text-xs font-semibold text-[#DC2626] hover:bg-[#DC2626]/10 cursor-pointer transition-colors"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -272,7 +272,7 @@ export function WaiterPage() {
                   <button
                     type="button"
                     onClick={() => deliver(o.id)}
-                    className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 text-white px-4 text-xs font-semibold cursor-pointer"
+                    className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white px-4 text-xs font-semibold cursor-pointer transition-colors"
                   >
                     <Truck className="h-4 w-4" />
                     Entregar

@@ -59,9 +59,9 @@ export function SaasAdminPage() {
               <p className="text-xs text-[#5A5D62]">Restaurantes totales</p>
               <p className="font-display text-2xl font-bold mt-1">{metrics.total_restaurants}</p>
             </div>
-            <div className="koma-card rounded-2xl p-4">
-              <p className="text-xs text-[#5A5D62]">Activos</p>
-              <p className="font-display text-2xl font-bold mt-1 text-emerald-700">
+            <div className="koma-surface-card rounded-2xl p-4">
+              <p className="text-xs text-[#52525B]">Activos</p>
+              <p className="font-display text-2xl font-bold mt-1 text-[#16A34A]">
                 {metrics.active_restaurants}
               </p>
             </div>
