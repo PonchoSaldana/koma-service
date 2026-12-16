@@ -11,10 +11,13 @@ import {
   Settings,
   UtensilsCrossed,
   QrCode,
+  ImagePlus,
+  X,
 } from 'lucide-react';
 import { StaffShell } from '../components/StaffShell';
+import { ActionModal } from '../components/ActionModal';
 import { PasswordInput, isStrongPassword } from '../components/PasswordInput';
-import { apiRequest, ApiError } from '../lib/api';
+import { apiRequest, ApiError, sanitizeUrl } from '../lib/api';
 import { formatCurrency } from '../lib/format';
 
 interface Category {
@@ -28,6 +31,7 @@ interface Product {
   name: string;
   price: number;
   is_available: boolean;
+  image_url: string | null;
 }
 
 interface TableRow {
@@ -94,6 +98,11 @@ export function AdminPage() {
   const [prodName, setProdName] = useState('');
   const [prodPrice, setProdPrice] = useState('');
   const [prodCatId, setProdCatId] = useState('');
+  const [prodImageUrl, setProdImageUrl] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+
+  const [costModalProduct, setCostModalProduct] = useState<Product | null>(null);
+  const [deleteTableTarget, setDeleteTableTarget] = useState<TableRow | null>(null);
 
   const [tableName, setTableName] = useState('');
   const [tableCode, setTableCode] = useState('');
@@ -173,6 +182,30 @@ export function AdminPage() {
     }
   };
 
+  const handleUploadProductImage = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingImage(true);
+    try {
+      const form = new FormData();
+      form.append('image', file);
+      const res = await fetch('/api/admin/uploads/product-image', {
+        method: 'POST',
+        body: form,
+        credentials: 'include',
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.image_url) {
+        throw new Error(data?.message || 'No se pudo subir la imagen');
+      }
+      setProdImageUrl(data.image_url);
+      notify('Imagen cargada.');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Error subiendo imagen.');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
   const handleCreateProduct = async (e: FormEvent) => {
     e.preventDefault();
     try {
@@ -182,10 +215,12 @@ export function AdminPage() {
           name: prodName,
           price: parseFloat(prodPrice),
           category_id: prodCatId || null,
+          image_url: prodImageUrl || null,
         }),
       });
       setProdName('');
       setProdPrice('');
+      setProdImageUrl(null);
       await loadMenu();
       notify('Producto agregado al menú.');
     } catch (err) {
@@ -201,17 +236,17 @@ export function AdminPage() {
     await loadMenu();
   };
 
-  const handleSetCost = async (p: Product) => {
-    const raw = window.prompt(`Costo unitario para ${p.name}:`);
-    if (!raw) return;
+  const confirmSetCost = async (raw?: string) => {
+    if (!costModalProduct || !raw) return;
     const costAmount = parseFloat(raw);
     if (!Number.isFinite(costAmount) || costAmount < 0) return;
     try {
-      await apiRequest(`/api/admin/products/${p.id}/cost`, {
+      await apiRequest(`/api/admin/products/${costModalProduct.id}/cost`, {
         method: 'POST',
         body: JSON.stringify({ cost_amount: costAmount, source: 'ajuste_manual' }),
       });
-      notify(`Costo actualizado para ${p.name}.`);
+      notify(`Costo actualizado para ${costModalProduct.name}.`);
+      setCostModalProduct(null);
     } catch (err) {
       notify(err instanceof ApiError ? err.message : 'No se pudo guardar el costo.');
     }
@@ -243,16 +278,19 @@ export function AdminPage() {
     setSelectedQr({ table, qr: res.qr });
   };
 
-  const handleDeleteTable = async (table: TableRow) => {
-    if (!window.confirm(`¿Borrar la mesa "${table.name}"?`)) return;
+  const confirmDeleteTable = async () => {
+    if (!deleteTableTarget) return;
+    const table = deleteTableTarget;
     try {
       await apiRequest(`/api/admin/tables/${table.id}`, { method: 'DELETE' });
       if (selectedQr?.table.id === table.id) {
         setSelectedQr(null);
       }
+      setDeleteTableTarget(null);
       await loadTables();
       notify(`Mesa "${table.name}" eliminada.`);
     } catch (err) {
+      setDeleteTableTarget(null);
       notify(err instanceof ApiError ? err.message : 'No se pudo eliminar la mesa.');
     }
   };
@@ -413,7 +451,7 @@ export function AdminPage() {
                 <select
                   value={prodCatId}
                   onChange={(e) => setProdCatId(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-[#E5E3DF] px-3 text-sm"
+                  className="w-full min-h-[42px] rounded-xl border border-[#E5E4E0] px-3 text-sm"
                 >
                   <option value="">Sin categoría</option>
                   {categories.map((c) => (
@@ -422,9 +460,46 @@ export function AdminPage() {
                     </option>
                   ))}
                 </select>
+
+                <div className="space-y-2">
+                  <label className="block text-xs font-medium text-[#52525B]">
+                    Imagen del platillo <span className="font-normal">(opcional)</span>
+                  </label>
+                  {prodImageUrl ? (
+                    <div className="flex items-center gap-3 rounded-xl border border-[#E5E4E0] bg-[#F9F8F6] p-2">
+                      <img
+                        src={sanitizeUrl(prodImageUrl) || ''}
+                        alt="Vista previa"
+                        className="h-12 w-12 rounded-lg object-cover"
+                      />
+                      <span className="text-xs text-[#16A34A] font-medium flex-1">Imagen lista</span>
+                      <button
+                        type="button"
+                        aria-label="Quitar imagen"
+                        onClick={() => setProdImageUrl(null)}
+                        className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-[#52525B] hover:bg-white cursor-pointer"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="min-h-[42px] w-full inline-flex items-center justify-center gap-2 rounded-xl border border-dashed border-[#E5E4E0] bg-[#F9F8F6] px-3 text-xs font-semibold text-[#52525B] hover:border-[#E85D2A] hover:text-[#18181B] cursor-pointer">
+                      <ImagePlus className="h-4 w-4 text-[#E85D2A]" />
+                      <span>{uploadingImage ? 'Subiendo...' : 'Cargar imagen (JPG, PNG, WebP)'}</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        disabled={uploadingImage}
+                        onChange={(e) => void handleUploadProductImage(e.target.files?.[0])}
+                        className="sr-only"
+                      />
+                    </label>
+                  )}
+                </div>
+
                 <button
                   type="submit"
-                  className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#E85D2A] text-white text-xs font-semibold cursor-pointer"
+                  className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#E85D2A] hover:bg-[#C94A1C] text-white text-xs font-semibold cursor-pointer"
                 >
                   <Plus className="h-4 w-4" /> Agregar producto
                 </button>
@@ -433,18 +508,29 @@ export function AdminPage() {
 
             <div className="lg:col-span-2 koma-card rounded-3xl p-5 space-y-3">
               <h2 className="font-display text-base font-bold">Catálogo ({products.length})</h2>
-              <div className="divide-y divide-[#E5E3DF]">
-                {products.map((p) => (
+              <div className="divide-y divide-[#E5E4E0]">
+                {products.map((p) => {
+                  const thumb = sanitizeUrl(p.image_url);
+                  return (
                   <div key={p.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="font-semibold text-sm">{p.name}</p>
-                      <p className="text-xs text-[#5A5D62]">{formatCurrency(p.price)}</p>
+                    <div className="flex items-center gap-3">
+                      {thumb && (
+                        <img
+                          src={thumb}
+                          alt={p.name}
+                          className="h-11 w-11 rounded-xl object-cover border border-[#E5E4E0]"
+                        />
+                      )}
+                      <div>
+                        <p className="font-semibold text-sm">{p.name}</p>
+                        <p className="text-xs text-[#52525B]">{formatCurrency(p.price)}</p>
+                      </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => handleSetCost(p)}
-                        className="min-h-[36px] rounded-xl border border-[#E5E3DF] px-3 text-xs font-semibold cursor-pointer"
+                        onClick={() => setCostModalProduct(p)}
+                        className="min-h-[36px] rounded-xl border border-[#E5E4E0] px-3 text-xs font-semibold cursor-pointer"
                       >
                         Capturar costo
                       </button>
@@ -461,7 +547,8 @@ export function AdminPage() {
                       </button>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -540,7 +627,7 @@ export function AdminPage() {
                       <button
                         type="button"
                         aria-label={`Borrar ${t.name}`}
-                        onClick={() => handleDeleteTable(t)}
+                        onClick={() => setDeleteTableTarget(t)}
                         className="min-h-[38px] inline-flex items-center justify-center rounded-xl border border-[#DC2626]/30 text-[#DC2626] hover:bg-[#DC2626]/10 px-2.5 text-xs font-semibold cursor-pointer"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -786,6 +873,28 @@ export function AdminPage() {
           </form>
         )}
       </div>
+      <ActionModal
+        open={Boolean(deleteTableTarget)}
+        title="Borrar mesa"
+        description={`¿Seguro que deseas borrar la mesa "${deleteTableTarget?.name || ''}"? Su código QR dejará de funcionar.`}
+        confirmLabel="Sí, borrar mesa"
+        tone="danger"
+        onConfirm={confirmDeleteTable}
+        onCancel={() => setDeleteTableTarget(null)}
+      />
+
+      <ActionModal
+        open={Boolean(costModalProduct)}
+        title="Capturar costo unitario"
+        description={`Ingresa el costo de preparación de "${costModalProduct?.name || ''}" para calcular la utilidad estimada en reportes.`}
+        confirmLabel="Guardar costo"
+        inputLabel="Costo unitario (MXN)"
+        inputPlaceholder="Ej. 35.00"
+        inputType="number"
+        inputRequired
+        onConfirm={confirmSetCost}
+        onCancel={() => setCostModalProduct(null)}
+      />
     </StaffShell>
   );
 }

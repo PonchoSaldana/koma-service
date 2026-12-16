@@ -1,4 +1,8 @@
 import { Router, Request, Response, NextFunction } from 'express';
+import fs from 'fs';
+import path from 'path';
+import { randomUUID } from 'crypto';
+import multer from 'multer';
 import { z } from 'zod';
 import { runWithRestaurant } from '../../shared/middleware/tenant-middleware';
 import { requireClientAuth, requireStaffAuth } from '../../shared/middleware/auth-middleware';
@@ -48,6 +52,17 @@ const productCostSchema = z.object({
   cost_amount: z.number().nonnegative(),
   source: z.string().trim().min(2).max(50).optional(),
 });
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 3 * 1024 * 1024 },
+});
+
+const ALLOWED_IMAGE_MIMES: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
 
 const productUpdateSchema = productCreateSchema.partial();
 
@@ -176,6 +191,37 @@ catalogRouter.get(
         listProducts(client, { onlyAvailable: false, search, categoryId })
       );
       res.status(200).json({ products });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+catalogRouter.post(
+  '/api/admin/uploads/product-image',
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin']),
+  upload.single('image'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const file = req.file;
+      if (!file) {
+        throw new ValidationError('Debes seleccionar una imagen');
+      }
+      const ext = ALLOWED_IMAGE_MIMES[file.mimetype];
+      if (!ext) {
+        throw new ValidationError('Formato no permitido. Usa JPG, PNG o WebP');
+      }
+
+      const staff = req.staffContext!;
+      const dir = path.resolve(process.cwd(), 'uploads', 'products', staff.restaurant_id);
+      fs.mkdirSync(dir, { recursive: true });
+
+      const filename = `${randomUUID()}.${ext}`;
+      fs.writeFileSync(path.join(dir, filename), file.buffer);
+
+      res.status(201).json({
+        image_url: `/uploads/products/${staff.restaurant_id}/${filename}`,
+      });
     } catch (error) {
       next(error);
     }

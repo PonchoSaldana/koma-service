@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { jsPDF } from 'jspdf';
 import {
   Search,
   ShoppingBag,
@@ -10,6 +11,7 @@ import {
   UtensilsCrossed,
   Loader2,
   CheckCircle2,
+  Download,
   X,
 } from 'lucide-react';
 import { apiRequest, ApiError, sanitizeUrl } from '../lib/api';
@@ -55,6 +57,13 @@ interface ClientBill {
   total_amount: number;
   amount_paid: number;
   amount_pending: number;
+  items?: Array<{
+    id: string;
+    product_name: string;
+    quantity: number;
+    unit_price: number;
+    subtotal: number;
+  }>;
 }
 
 export function ClientMenuPage() {
@@ -78,6 +87,11 @@ export function ClientMenuPage() {
 
   const [orders, setOrders] = useState<ClientOrder[]>([]);
   const [bill, setBill] = useState<ClientBill | null>(null);
+  const [billMeta, setBillMeta] = useState<{
+    restaurant_name: string;
+    table_name: string;
+    receipt_footer: string | null;
+  }>({ restaurant_name: 'Koma', table_name: 'Mesa', receipt_footer: null });
 
   const loadMenu = useCallback(async () => {
     const data = await apiRequest<{ categories: Category[]; products: Product[] }>('/api/client/menu');
@@ -91,9 +105,19 @@ export function ClientMenuPage() {
   }, []);
 
   const loadBill = useCallback(async () => {
-    const data = await apiRequest<{ bill: ClientBill }>('/api/client/bill');
+    const data = await apiRequest<{
+      bill: ClientBill;
+      restaurant_name?: string;
+      table_name?: string;
+      receipt_footer?: string | null;
+    }>('/api/client/bill');
     setBill(data.bill);
-  }, []);
+    setBillMeta({
+      restaurant_name: data.restaurant_name || 'Koma',
+      table_name: data.table_name || tableName,
+      receipt_footer: data.receipt_footer || null,
+    });
+  }, [tableName]);
 
   useEffect(() => {
     if (!token) {
@@ -227,6 +251,72 @@ export function ClientMenuPage() {
     } catch (err) {
       showToast(err instanceof ApiError ? err.message : 'No se pudo solicitar la cuenta.');
     }
+  };
+
+  const handleDownloadPdfReceipt = () => {
+    if (!bill) return;
+    const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+    let y = 50;
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(18);
+    doc.text(billMeta.restaurant_name, 45, y);
+    y += 20;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.text(`Comprobante de consumo · ${billMeta.table_name}`, 45, y);
+    y += 14;
+    doc.text(`Fecha: ${new Date().toLocaleString('es-MX')}`, 45, y);
+    y += 18;
+
+    doc.setDrawColor(229, 228, 224);
+    doc.line(45, y, 550, y);
+    y += 18;
+
+    doc.setFont('helvetica', 'bold');
+    doc.text('Platillo', 45, y);
+    doc.text('Cant.', 360, y);
+    doc.text('Importe', 490, y);
+    y += 14;
+
+    doc.setFont('helvetica', 'normal');
+    for (const item of bill.items || []) {
+      doc.text(String(item.product_name).slice(0, 48), 45, y);
+      doc.text(String(item.quantity), 368, y);
+      doc.text(formatCurrency(item.subtotal), 490, y);
+      y += 16;
+      if (y > 740) {
+        doc.addPage();
+        y = 50;
+      }
+    }
+
+    y += 6;
+    doc.line(45, y, 550, y);
+    y += 20;
+
+    doc.text(`Subtotal: ${formatCurrency(bill.subtotal)}`, 390, y);
+    y += 15;
+    doc.text(`Impuestos: ${formatCurrency(bill.tax_total)}`, 390, y);
+    y += 18;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.text(`Total: ${formatCurrency(bill.total_amount)}`, 390, y);
+    y += 16;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.text(`Pagado: ${formatCurrency(bill.amount_paid)}`, 390, y);
+    y += 14;
+    doc.text(`Saldo pendiente: ${formatCurrency(bill.amount_pending)}`, 390, y);
+
+    if (billMeta.receipt_footer) {
+      y += 28;
+      doc.text(billMeta.receipt_footer, 45, y);
+    }
+
+    doc.save(`recibo-${billMeta.table_name.toLowerCase().replace(/\s+/g, '-')}.pdf`);
+    showToast('Recibo PDF descargado');
   };
 
   if (booting) {
@@ -503,13 +593,26 @@ export function ClientMenuPage() {
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={handleRequestBill}
-              className="w-full min-h-[48px] rounded-2xl bg-[#1C1D1F] text-white text-sm font-semibold hover:bg-black cursor-pointer"
-            >
-              Solicitar cuenta al mesero
-            </button>
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={handleRequestBill}
+                className="w-full min-h-[48px] rounded-2xl bg-[#18181B] text-white text-sm font-semibold hover:bg-black cursor-pointer"
+              >
+                Solicitar cuenta al mesero
+              </button>
+
+              {bill && (
+                <button
+                  type="button"
+                  onClick={handleDownloadPdfReceipt}
+                  className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E5E4E0] bg-[#F9F8F6] text-[#18181B] text-sm font-semibold hover:bg-[#FFF3EE] hover:border-[#E85D2A]/40 cursor-pointer transition-colors"
+                >
+                  <Download className="h-4 w-4 text-[#E85D2A]" />
+                  Descargar recibo en PDF
+                </button>
+              )}
+            </div>
           </div>
         )}
       </main>

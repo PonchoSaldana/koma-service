@@ -70,7 +70,7 @@ export async function onboardRestaurant(
       input.owner_full_name,
       verificationToken,
       initialStatus,
-      input.plan_code || 'starter',
+      input.plan_code || 'koma_mensual',
     ]
   );
 

@@ -37,9 +37,10 @@ postgres_data/
 *.bak
 *.sql.gz
 
-# Archivos temporales
+# Archivos temporales y subidas locales
 tmp/
 temp/
+uploads/
 
 # Editores / IDEs
 .vscode/*

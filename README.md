@@ -47,13 +47,9 @@ Plataforma SaaS multi-restaurante para menú digital, pedidos por QR en mesa, op
    npm install
    cd frontend && npm install
    ```
-4. **Crear operador de plataforma (opcional, para `/saas`):**
-   ```bash
-   node scripts/create-superadmin.js <email> <password> "Superadmin Koma"
-   ```
-5. **Levantar en desarrollo:**
+4. **Levantar en desarrollo:**
    - Backend (`http://localhost:3000`): `npm run dev`
    - Frontend (`http://localhost:5173`): `cd frontend && npm run dev`
-6. **Pruebas y compilación:**
+5. **Pruebas y compilación:**
    - Backend: `npx tsc --noEmit` y `npm test`
    - Frontend: `cd frontend && npm run build`

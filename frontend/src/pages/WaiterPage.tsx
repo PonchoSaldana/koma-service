@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, X, Truck, CreditCard, Lock } from 'lucide-react';
 import { StaffShell } from '../components/StaffShell';
+import { ActionModal } from '../components/ActionModal';
 import { apiRequest, ApiError } from '../lib/api';
 import { formatCurrency, formatTimeAgo, ORDER_STATUS_LABEL } from '../lib/format';
 
@@ -38,6 +39,7 @@ export function WaiterPage() {
   const [payAmount, setPayAmount] = useState('');
   const [tipAmount, setTipAmount] = useState('0');
   const [payMethod, setPayMethod] = useState<'cash' | 'card' | 'transfer' | 'other'>('cash');
+  const [cancelTargetId, setCancelTargetId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
@@ -89,16 +91,18 @@ export function WaiterPage() {
     }
   };
 
-  const cancel = async (orderId: string) => {
-    const reason = window.prompt('Motivo de cancelación (mínimo 3 caracteres):');
-    if (!reason) return;
+  const confirmCancelOrder = async (reason?: string) => {
+    if (!cancelTargetId || !reason || reason.trim().length < 3) return;
     try {
-      await apiRequest(`/api/staff/orders/${orderId}/cancel`, {
+      await apiRequest(`/api/staff/orders/${cancelTargetId}/cancel`, {
         method: 'POST',
-        body: JSON.stringify({ reason }),
+        body: JSON.stringify({ reason: reason.trim() }),
       });
+      setCancelTargetId(null);
       await loadAll();
+      setFeedback('Pedido cancelado.');
     } catch (err) {
+      setCancelTargetId(null);
       setFeedback(err instanceof ApiError ? err.message : 'No se pudo cancelar.');
     }
   };
@@ -243,7 +247,7 @@ export function WaiterPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => cancel(o.id)}
+                      onClick={() => setCancelTargetId(o.id)}
                       className="min-h-[42px] inline-flex items-center justify-center rounded-xl border border-[#E5E4E0] px-3 text-xs font-semibold text-[#DC2626] hover:bg-[#DC2626]/10 cursor-pointer transition-colors"
                     >
                       <X className="h-4 w-4" />
@@ -376,6 +380,18 @@ export function WaiterPage() {
           </div>
         </div>
       )}
+      <ActionModal
+        open={Boolean(cancelTargetId)}
+        title="Cancelar pedido"
+        description="Indica el motivo de la cancelación. Esta acción quedará registrada en la bitácora."
+        confirmLabel="Confirmar cancelación"
+        tone="danger"
+        inputLabel="Motivo de cancelación (mín. 3 caracteres)"
+        inputPlaceholder="Ej. Cliente cambió de opinión"
+        inputRequired
+        onConfirm={confirmCancelOrder}
+        onCancel={() => setCancelTargetId(null)}
+      />
     </StaffShell>
   );
 }

@@ -291,6 +291,64 @@ export function LandingPage() {
           </div>
         </section>
 
+        {/* Plan único de $799 MXN / mes */}
+        <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+          <div className="rounded-3xl border border-[#E5E4E0] bg-[#F9F8F6] p-8 sm:p-10 grid gap-8 lg:grid-cols-12 items-center">
+            <div className="lg:col-span-7 space-y-3">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#E85D2A]">
+                Precio claro y sin comisiones por pedido
+              </p>
+              <h2 className="font-display text-3xl font-extrabold tracking-tight text-[#18181B]">
+                Un solo plan con todo incluido
+              </h2>
+              <p className="text-sm sm:text-base text-[#52525B] leading-relaxed">
+                Sin planes confusos ni cobros por mesa. Incluye menú digital con QR, vistas
+                separadas para mesero y cocina, división de cuentas, propinas y reportes reales.
+              </p>
+              <ul className="grid gap-2 pt-2 sm:grid-cols-2 text-sm text-[#18181B]">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#16A34A]" />
+                  <span>Mesas, códigos QR y platillos ilimitados</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#16A34A]" />
+                  <span>Perfiles de mesero y cocina incluidos</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#16A34A]" />
+                  <span>División de cuentas y recibo en PDF</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#16A34A]" />
+                  <span>Reportes de ventas, cobros y costos</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="lg:col-span-5">
+              <div className="koma-card rounded-3xl p-6 sm:p-8 text-center space-y-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#52525B]">
+                  Plan Koma Mensual
+                </p>
+                <div className="flex items-baseline justify-center gap-1.5">
+                  <span className="font-display text-5xl font-extrabold text-[#18181B]">$799</span>
+                  <span className="text-sm font-semibold text-[#52525B]">MXN / mes</span>
+                </div>
+                <p className="text-xs text-[#52525B]">
+                  Pago mensual único por restaurante. Activa tu cuenta hoy mismo.
+                </p>
+                <Link
+                  to="/registro"
+                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#E85D2A] px-5 py-3 text-sm font-semibold text-white hover:bg-[#C94A1C] transition-colors"
+                >
+                  Registrar mi restaurante
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Bloque de control y tranquilidad para el dueño */}
         <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
           <div className="rounded-3xl bg-[#18181B] p-8 sm:p-12 text-white grid gap-8 lg:grid-cols-12 items-center">

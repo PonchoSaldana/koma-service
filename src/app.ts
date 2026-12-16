@@ -1,4 +1,5 @@
 import express, { Request, Response, NextFunction } from 'express';
+import path from 'path';
 import helmet from 'helmet';
 import cors from 'cors';
 import { AppError } from './shared/errors';
@@ -49,6 +50,7 @@ export function createApp() {
     })
   );
   app.use(express.json({ limit: '1mb' }));
+  app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
 
   app.get('/health', (_req: Request, res: Response) => {
     res.status(200).json({ status: 'ok' });
