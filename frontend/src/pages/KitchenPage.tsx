@@ -7,7 +7,7 @@ import { formatTimeAgo, ORDER_STATUS_LABEL } from '../lib/format';
 interface KitchenOrder {
   id: string;
   folio: string;
-  status: 'accepted' | 'in_preparing' | 'ready';
+  status: 'pending' | 'accepted' | 'in_preparing' | 'ready';
   notes: string | null;
   created_at: string;
   items?: Array<{ id: string; product_name: string; quantity: number; notes: string | null }>;
@@ -15,7 +15,7 @@ interface KitchenOrder {
 
 export function KitchenPage() {
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
-  const [filter, setFilter] = useState<'all' | 'accepted' | 'in_preparing' | 'ready'>('all');
+  const [filter, setFilter] = useState<'all' | 'pending' | 'accepted' | 'in_preparing' | 'ready'>('all');
   const [error, setError] = useState<string | null>(null);
 
   const loadQueue = useCallback(async () => {
@@ -36,6 +36,7 @@ export function KitchenPage() {
     };
     es.onopen = reload;
     es.addEventListener('order.created', reload);
+    es.addEventListener('order.updated', reload);
     es.addEventListener('order.status_changed', reload);
     return () => es.close();
   }, [loadQueue]);
@@ -52,31 +53,40 @@ export function KitchenPage() {
     }
   };
 
+  const acceptOrder = async (orderId: string) => {
+    try {
+      await apiRequest(`/api/kitchen/orders/${orderId}/accept`, { method: 'POST' });
+      await loadQueue();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo aceptar el pedido.');
+    }
+  };
+
   const visible = orders.filter((o) => filter === 'all' || o.status === filter);
 
   return (
     <StaffShell>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <div className="h-11 w-11 rounded-2xl bg-[#FFF3EE] text-[#E85D2A] inline-flex items-center justify-center">
               <ChefHat className="h-5 w-5" />
             </div>
             <div>
               <h1 className="font-display text-2xl font-bold">Cola de cocina</h1>
               <p className="text-xs text-[#5A5D62]">
-                Solo pedidos aprobados por mesero · Actualización en tiempo real
+                Los pedidos llegan aquí directamente · Actualización en tiempo real
               </p>
             </div>
           </div>
 
-          <div className="flex gap-1.5 rounded-2xl bg-white p-1 border border-[#E5E3DF]">
-            {(['all', 'accepted', 'in_preparing', 'ready'] as const).map((key) => (
+          <div className="flex max-w-full gap-1.5 overflow-x-auto rounded-2xl border border-[#E5E3DF] bg-white p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {(['all', 'pending', 'accepted', 'in_preparing', 'ready'] as const).map((key) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setFilter(key)}
-                className={`min-h-[38px] rounded-xl px-3 text-xs font-semibold cursor-pointer ${
+                className={`min-h-[42px] shrink-0 rounded-xl px-3 text-xs font-semibold cursor-pointer ${
                   filter === key ? 'bg-[#1C1D1F] text-white' : 'text-[#5A5D62]'
                 }`}
               >
@@ -111,14 +121,16 @@ export function KitchenPage() {
 
                   <span
                     className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${
-                      order.status === 'accepted'
+                      order.status === 'pending'
+                        ? 'bg-[#FFF3EE] text-[#C94A1C]'
+                        : order.status === 'accepted'
                         ? 'bg-[#FFF3EE] text-[#C94A1C]'
                         : order.status === 'in_preparing'
                           ? 'bg-[#D97706]/10 text-[#D97706]'
                           : 'bg-[#16A34A]/10 text-[#16A34A]'
                     }`}
                   >
-                    {ORDER_STATUS_LABEL[order.status]}
+                      {order.status === 'pending' ? 'Nuevo · por aceptar' : ORDER_STATUS_LABEL[order.status]}
                   </span>
 
                   <ul className="space-y-1.5 border-t border-[#E5E3DF] pt-3 text-sm">
@@ -138,6 +150,17 @@ export function KitchenPage() {
                     </p>
                   )}
                 </div>
+
+                {order.status === 'pending' && (
+                  <button
+                    type="button"
+                    onClick={() => void acceptOrder(order.id)}
+                    className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#E85D2A] text-white text-sm font-semibold hover:bg-[#D24E1E] cursor-pointer"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    Aceptar pedido
+                  </button>
+                )}
 
                 {order.status === 'accepted' && (
                   <button

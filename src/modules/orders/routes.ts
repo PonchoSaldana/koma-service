@@ -15,6 +15,7 @@ import {
   listOrdersForStaff,
   OrderStatus,
   transitionOrderStatus,
+  updatePendingClientOrder,
 } from './repository';
 
 const createOrderSchema = z.object({
@@ -114,6 +115,32 @@ ordersRouter.post(
   }
 );
 
+ordersRouter.patch(
+  '/api/client/orders/:id',
+  requireClientAuth,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = createOrderSchema.safeParse(req.body);
+      if (!parsed.success) throw new ValidationError('Datos del pedido inválidos');
+      const ctx = req.clientContext!;
+      const active = await runWithRestaurant(ctx.restaurant_id, (client) =>
+        isParticipantActive(client, ctx.session_id, ctx.device_fingerprint)
+      );
+      if (!active) throw new UnauthorizedError('La sesión ha sido cerrada o el acceso fue revocado');
+      const orderId = parseUuid(req.params.id, 'order_id');
+      const order = await runWithRestaurant(ctx.restaurant_id, (client) =>
+        updatePendingClientOrder(client, orderId, ctx.session_id, parsed.data)
+      );
+      emitTenantEvent(ctx.restaurant_id, 'order.updated', {
+        order_id: order.id, folio: order.folio, status: order.status, session_id: order.session_id,
+      }, order.session_id);
+      res.status(200).json({ order });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 ordersRouter.get(
   '/api/client/orders',
   requireClientAuth,
@@ -170,6 +197,26 @@ ordersRouter.get(
         listKitchenQueue(client)
       );
       res.status(200).json({ orders });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+ordersRouter.post(
+  '/api/kitchen/orders/:id/accept',
+  requireStaffAuth(['restaurant_owner', 'restaurant_admin', 'kitchen']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const staff = req.staffContext!;
+      const orderId = parseUuid(req.params.id, 'order_id');
+      const order = await runWithRestaurant(staff.restaurant_id, (client) =>
+        approveOrder(client, orderId, staff.user_id)
+      );
+      emitTenantEvent(staff.restaurant_id, 'order.status_changed', {
+        order_id: order.id, folio: order.folio, status: order.status, session_id: order.session_id,
+      }, order.session_id);
+      res.status(200).json({ order });
     } catch (error) {
       next(error);
     }

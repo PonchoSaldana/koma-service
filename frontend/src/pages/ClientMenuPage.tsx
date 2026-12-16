@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Download,
   X,
+  Pencil,
 } from 'lucide-react';
 import { apiRequest, ApiError, sanitizeUrl } from '../lib/api';
 import { formatCurrency, formatTimeAgo, ORDER_STATUS_LABEL } from '../lib/format';
@@ -33,6 +34,7 @@ interface Product {
 
 interface OrderItem {
   id: string;
+  product_id: string | null;
   product_name: string;
   quantity: number;
   unit_price: number;
@@ -66,6 +68,26 @@ interface ClientBill {
   }>;
 }
 
+function loadReceiptLogo(url: string | null): Promise<{ data: string; width: number; height: number } | null> {
+  if (!url) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        canvas.getContext('2d')?.drawImage(image, 0, 0);
+        resolve({ data: canvas.toDataURL('image/png'), width: image.naturalWidth, height: image.naturalHeight });
+      } catch {
+        resolve(null);
+      }
+    };
+    image.onerror = () => resolve(null);
+    image.src = sanitizeUrl(url) || '';
+  });
+}
+
 export function ClientMenuPage() {
   const { token } = useParams<{ token: string }>();
 
@@ -86,12 +108,14 @@ export function ClientMenuPage() {
   const [toast, setToast] = useState<string | null>(null);
 
   const [orders, setOrders] = useState<ClientOrder[]>([]);
+  const [editingOrder, setEditingOrder] = useState<ClientOrder | null>(null);
   const [bill, setBill] = useState<ClientBill | null>(null);
   const [billMeta, setBillMeta] = useState<{
     restaurant_name: string;
     table_name: string;
     receipt_footer: string | null;
-  }>({ restaurant_name: 'Koma', table_name: 'Mesa', receipt_footer: null });
+    logo_url: string | null;
+  }>({ restaurant_name: 'Koma', table_name: 'Mesa', receipt_footer: null, logo_url: null });
 
   const loadMenu = useCallback(async () => {
     const data = await apiRequest<{ categories: Category[]; products: Product[] }>('/api/client/menu');
@@ -110,12 +134,14 @@ export function ClientMenuPage() {
       restaurant_name?: string;
       table_name?: string;
       receipt_footer?: string | null;
+      logo_url?: string | null;
     }>('/api/client/bill');
     setBill(data.bill);
     setBillMeta({
       restaurant_name: data.restaurant_name || 'Koma',
       table_name: data.table_name || tableName,
       receipt_footer: data.receipt_footer || null,
+      logo_url: data.logo_url || null,
     });
   }, [tableName]);
 
@@ -175,6 +201,7 @@ export function ClientMenuPage() {
     };
 
     es.addEventListener('order.created', onOrderEvent);
+    es.addEventListener('order.updated', onOrderEvent);
     es.addEventListener('order.status_changed', onOrderEvent);
     es.addEventListener('product.availability_changed', onProductEvent);
     es.addEventListener('bill.status_changed', onBillEvent);
@@ -241,8 +268,8 @@ export function ClientMenuPage() {
     if (cartItems.length === 0) return;
     setSubmitting(true);
     try {
-      const res = await apiRequest<{ order: ClientOrder }>('/api/client/orders', {
-        method: 'POST',
+      const res = await apiRequest<{ order: ClientOrder }>(editingOrder ? `/api/client/orders/${editingOrder.id}` : '/api/client/orders', {
+        method: editingOrder ? 'PATCH' : 'POST',
         body: JSON.stringify({
           items: cartItems.map((i) => ({ product_id: i.product.id, quantity: i.qty })),
           notes: orderNotes.trim() || undefined,
@@ -250,14 +277,33 @@ export function ClientMenuPage() {
       });
       setCart({});
       setOrderNotes('');
+      const wasEditing = Boolean(editingOrder);
+      setEditingOrder(null);
       setCartOpen(false);
       setTab('orders');
       await loadOrders();
-      showToast(`Pedido ${res.order.folio} enviado al mesero`);
+      showToast(wasEditing ? `Pedido ${res.order.folio} actualizado y enviado a cocina` : `Pedido ${res.order.folio} enviado a cocina`);
     } catch (err) {
       showToast(err instanceof ApiError ? err.message : 'No se pudo enviar el pedido.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const startEditingOrder = (order: ClientOrder) => {
+    setEditingOrder(order);
+    setCart(Object.fromEntries((order.items || []).filter((item) => item.product_id).map((item) => [item.product_id as string, item.quantity])));
+    setOrderNotes(order.notes || '');
+    setTab('menu');
+    setCartOpen(true);
+  };
+
+  const closeCart = () => {
+    setCartOpen(false);
+    if (editingOrder) {
+      setEditingOrder(null);
+      setCart({});
+      setOrderNotes('');
     }
   };
 
@@ -273,14 +319,21 @@ export function ClientMenuPage() {
     }
   };
 
-  const handleDownloadPdfReceipt = () => {
+  const handleDownloadPdfReceipt = async () => {
     if (!bill) return;
     const doc = new jsPDF({ unit: 'pt', format: 'a4' });
     let y = 50;
 
+    const logo = await loadReceiptLogo(billMeta.logo_url);
+    if (logo) {
+      const scale = Math.min(54 / logo.width, 44 / logo.height);
+      doc.addImage(logo.data, 'PNG', 45, 38, logo.width * scale, logo.height * scale, undefined, 'FAST');
+      y = 94;
+    }
+
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(18);
-    doc.text(billMeta.restaurant_name, 45, y);
+    doc.text(billMeta.restaurant_name, logo ? 112 : 45, y);
     y += 20;
 
     doc.setFont('helvetica', 'normal');
@@ -318,8 +371,10 @@ export function ClientMenuPage() {
 
     doc.text(`Subtotal: ${formatCurrency(bill.subtotal)}`, 390, y);
     y += 15;
-    doc.text(`Impuestos: ${formatCurrency(bill.tax_total)}`, 390, y);
-    y += 18;
+    if (Number(bill.tax_total) > 0) {
+      doc.text(`Impuestos: ${formatCurrency(bill.tax_total)}`, 390, y);
+      y += 18;
+    }
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
     doc.text(`Total: ${formatCurrency(bill.total_amount)}`, 390, y);
@@ -584,6 +639,15 @@ export function ClientMenuPage() {
                       ))}
                     </ul>
                   )}
+                  {order.status === 'pending' && (
+                    <button
+                      type="button"
+                      onClick={() => startEditingOrder(order)}
+                      className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#E5E4E0] text-sm font-semibold text-[#C94A1C] hover:bg-[#FFF3EE]"
+                    >
+                      <Pencil className="h-4 w-4" /> Editar pedido antes de que cocina lo acepte
+                    </button>
+                  )}
                   <div className="flex justify-between border-t border-[#E5E3DF] pt-2 text-sm font-bold">
                     <span>Total</span>
                     <span>{formatCurrency(order.total_amount)}</span>
@@ -605,10 +669,12 @@ export function ClientMenuPage() {
                   <span>Subtotal</span>
                   <span>{formatCurrency(bill.subtotal)}</span>
                 </div>
-                <div className="flex justify-between text-[#5A5D62]">
-                  <span>Impuestos</span>
-                  <span>{formatCurrency(bill.tax_total)}</span>
-                </div>
+                {Number(bill.tax_total) > 0 && (
+                  <div className="flex justify-between text-[#5A5D62]">
+                    <span>Impuestos</span>
+                    <span>{formatCurrency(bill.tax_total)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between font-bold text-base border-t border-[#E5E3DF] pt-2">
                   <span>Total consumo</span>
                   <span>{formatCurrency(bill.total_amount)}</span>
@@ -672,11 +738,14 @@ export function ClientMenuPage() {
         <div className="fixed inset-0 z-50 bg-black/40 flex items-end justify-center">
           <div className="w-full max-w-lg rounded-t-3xl bg-white p-5 space-y-4 max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold">Tu pedido</h2>
+              <div>
+                <h2 className="font-display text-lg font-bold">{editingOrder ? 'Editar pedido' : 'Tu pedido'}</h2>
+                {editingOrder && <p className="mt-1 text-xs text-[#71717A]">Solo puedes editarlo mientras cocina no lo haya aceptado.</p>}
+              </div>
               <button
                 type="button"
                 aria-label="Cerrar carrito"
-                onClick={() => setCartOpen(false)}
+                onClick={closeCart}
                 className="h-10 w-10 inline-flex items-center justify-center rounded-xl hover:bg-[#F3F2F0] cursor-pointer"
               >
                 <X className="h-5 w-5" />
@@ -715,7 +784,7 @@ export function ClientMenuPage() {
               className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#E85D2A] text-white text-sm font-bold hover:bg-[#D24E1E] disabled:opacity-60 cursor-pointer"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              Confirmar pedido · {formatCurrency(cartTotal)}
+              {editingOrder ? 'Guardar cambios' : 'Enviar a cocina'} · {formatCurrency(cartTotal)}
             </button>
           </div>
         </div>

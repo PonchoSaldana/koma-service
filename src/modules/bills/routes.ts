@@ -85,7 +85,7 @@ billsRouter.get(
         const bill = await getOrCreateBillForSession(client, ctx.session_id, null);
         const splits = await listSplitsBySession(client, ctx.session_id);
         const metaRes = await client.query(
-          `SELECT r.name AS restaurant_name, t.name AS table_name, rs.receipt_footer
+          `SELECT r.name AS restaurant_name, t.name AS table_name, r.logo_url, rs.receipt_footer
            FROM restaurants r
            JOIN tables t ON t.id = $2
            LEFT JOIN restaurant_settings rs ON rs.restaurant_id = r.id
@@ -98,6 +98,7 @@ billsRouter.get(
           splits,
           restaurant_name: metaRes.rows[0]?.restaurant_name || 'Koma',
           table_name: metaRes.rows[0]?.table_name || 'Mesa',
+          logo_url: metaRes.rows[0]?.logo_url || null,
           receipt_footer: metaRes.rows[0]?.receipt_footer || null,
         };
       });

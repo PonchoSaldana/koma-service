@@ -20,7 +20,7 @@ Plataforma SaaS multi-restaurante para menú digital, pedidos por QR en mesa, op
 ## Estructura del proyecto
 
 - `src/`: API modular (`auth`, `onboarding`, `platform`, `restaurant`, `tables`, `catalog`, `orders`, `bills`, `reports`, `audit`, `shared`).
-- `migrations/`: migraciones SQL (`001_platform.sql` a `011_product_archiving.sql`).
+- `migrations/`: migraciones SQL (`001_platform.sql` a `012_tax_default_zero.sql`).
 - `frontend/`: aplicación web y PWA para equipo/administración (desactivada en rutas de comensales `/m/:token`).
 - `amplify.yml`: especificación de compilación y cabeceras de seguridad para desplegar el frontend en AWS Amplify Hosting.
 - `tests/`: pruebas de aislamiento multi-tenant, QR/sesiones, catálogo/auth, pedidos/cocina, cuentas/pagos, reportes/auditoría, onboarding y seguridad HTTP.
@@ -35,10 +35,12 @@ Plataforma SaaS multi-restaurante para menú digital, pedidos por QR en mesa, op
 - `/` — Landing informativa de Koma con plan único de \$799 MXN / mes.
 - `/registro` — Solicitud de registro de restaurante (queda pendiente de alta por el administrador de plataforma).
 - `/login` — Inicio de sesión para restaurantes (`correo`) y empleados (`usuario`).
-- `/m/:token` — Menú móvil para comensales mediante QR (pedidos, estado en vivo, solicitud de cuenta y descarga de recibo en PDF).
-- `/mesero` — Vista exclusiva de meseros (mesas, aprobación de pedidos QR, entregas y cobros).
-- `/cocina` — Vista exclusiva de cocina (cola de preparación aprobada en tiempo real).
-- `/admin` — Panel del propietario/administrador (alta, edición y archivado de platillos; imágenes y costos; mesas y QR; equipo; reportes financieros; configuración).
+- `/m/:token` — Menú móvil para comensales mediante QR (pedidos editables antes de que cocina los acepte, solicitud de cuenta y recibo PDF con logo).
+- `/mesero` — Vista exclusiva de meseros (mesas, seguimiento de pedidos QR, entregas y cobros).
+- `/cocina` — Vista exclusiva de cocina (aceptación de pedidos QR y cola de preparación en tiempo real).
+- `/admin` — Panel del propietario/administrador (alta, edición y archivado de platillos y categorías; imágenes y costos; mesas y QR; equipo; reportes; impuestos y logo del recibo).
+
+Los restaurantes nuevos usan 0% como tasa de impuesto predeterminada. La migración `012_tax_default_zero.sql` cambia los valores por defecto de la base, pero conserva la tasa configurada en cada restaurante existente; en `/admin` puede ajustarse la tasa y aplicarse al catálogo del restaurante. Los recibos históricos conservan sus snapshots.
 - `/saas` — Panel de plataforma (`platform_admin`: métricas globales, alta y pausa de restaurantes).
 
 ---
@@ -46,7 +48,7 @@ Plataforma SaaS multi-restaurante para menú digital, pedidos por QR en mesa, op
 ## Puesta en marcha local
 
 1. **Variables de entorno:** copia `.env.example` a `.env` y ajusta tus credenciales locales de PostgreSQL y secretos JWT (nunca subas `.env` al repositorio).
-2. **Base de datos:** crea la base `saas_restaurants` y ejecuta todas las migraciones en orden (`migrations/001_*.sql` a `migrations/011_*.sql`).
+2. **Base de datos:** crea la base `saas_restaurants` y ejecuta todas las migraciones en orden (`migrations/001_*.sql` a `migrations/012_*.sql`).
 3. **Dependencias:**
    ```bash
    npm install

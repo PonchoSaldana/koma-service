@@ -319,6 +319,92 @@ export async function createOrder(
   return order;
 }
 
+/** Reemplaza líneas y notas de un pedido mientras cocina aún no lo acepta. */
+export async function updatePendingClientOrder(
+  client: PoolClient,
+  orderId: string,
+  sessionId: string,
+  input: { items: CreateOrderItemInput[]; notes?: string }
+): Promise<Order> {
+  const ctx = await requireCtx(client);
+  const orderRes = await client.query(
+    `SELECT id, session_id, status FROM orders
+     WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
+    [orderId, ctx]
+  );
+  const orderRow = orderRes.rows[0];
+  if (!orderRow || orderRow.session_id !== sessionId) throw new NotFoundError('Pedido no encontrado');
+  if (orderRow.status !== 'pending') throw new ConflictError('Solo puedes editar el pedido mientras cocina no lo haya aceptado');
+  if (!input.items.length) throw new ValidationError('El pedido debe contener al menos un producto');
+
+  const sessionRes = await client.query(
+    `SELECT status FROM table_sessions WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
+    [sessionId, ctx]
+  );
+  if (sessionRes.rows[0]?.status !== 'open') throw new ConflictError('La sesión está cerrada y no permite editar pedidos');
+
+  const itemIds = await client.query(`SELECT id FROM order_items WHERE order_id = $1`, [orderId]);
+  if (itemIds.rows.length) {
+    const billed = await client.query(
+      `SELECT 1 FROM bill_items WHERE order_item_id = ANY($1::uuid[]) LIMIT 1`,
+      [itemIds.rows.map((row: { id: string }) => row.id)]
+    );
+    if (billed.rows.length) throw new ConflictError('La cuenta ya fue solicitada; pide ayuda al mesero para corregirla');
+  }
+
+  const settingsRes = await client.query(
+    `SELECT tax_included_in_prices FROM restaurant_settings WHERE restaurant_id = $1 LIMIT 1`, [ctx]
+  );
+  const taxIncluded = settingsRes.rows.length ? Boolean(settingsRes.rows[0].tax_included_in_prices) : true;
+  let subtotal = 0;
+  let taxTotal = 0;
+  let total = 0;
+  const snapshots: Array<{ product: any; quantity: number; notes: string | null; subtotal: number; tax: number; total: number }> = [];
+
+  for (const item of input.items) {
+    const result = await client.query(
+      `SELECT p.id, p.name, p.description, p.price, p.tax_rate, p.is_available,
+        (SELECT c.cost_amount FROM product_cost_history c
+         WHERE c.restaurant_id = p.restaurant_id AND c.product_id = p.id AND c.effective_to IS NULL
+         ORDER BY c.effective_from DESC LIMIT 1) AS current_cost
+       FROM products p WHERE p.id = $1 AND p.restaurant_id = $2 AND p.is_active = TRUE`,
+      [item.product_id, ctx]
+    );
+    const product = result.rows[0];
+    if (!product) throw new NotFoundError('Uno de los productos ya no está disponible');
+    if (!product.is_available) throw new ConflictError(`El producto '${product.name}' no está disponible`);
+    const gross = round2(Number(product.price) * item.quantity);
+    const rate = Number(product.tax_rate);
+    const lineSubtotal = taxIncluded ? round2(gross / (1 + rate)) : gross;
+    const lineTotal = taxIncluded ? gross : round2(gross * (1 + rate));
+    const tax = round2(lineTotal - lineSubtotal);
+    subtotal = round2(subtotal + lineSubtotal);
+    taxTotal = round2(taxTotal + tax);
+    total = round2(total + lineTotal);
+    snapshots.push({ product, quantity: item.quantity, notes: item.notes ?? null, subtotal: lineSubtotal, tax, total: lineTotal });
+  }
+
+  await client.query(`DELETE FROM order_items WHERE order_id = $1`, [orderId]);
+  for (const s of snapshots) {
+    await client.query(
+      `INSERT INTO order_items (order_id, product_id, product_name, product_description, unit_price, tax_rate, tax_amount, discount_amount, quantity, cost_snapshot, notes, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8, $9, $10, 'active')`,
+      [orderId, s.product.id, s.product.name, s.product.description, s.product.price, s.product.tax_rate,
+       s.tax, s.quantity, s.product.current_cost, s.notes]
+    );
+  }
+  await client.query(
+    `UPDATE orders SET subtotal = $1, tax_total = $2, total_amount = $3, notes = $4, updated_at = NOW()
+     WHERE id = $5 AND restaurant_id = $6 AND status = 'pending'`,
+    [subtotal, taxTotal, total, input.notes ?? null, orderId, ctx]
+  );
+  await recalculateSessionTotals(client, ctx, sessionId);
+  await writeAudit(client, ctx, null, 'order_edited_before_acceptance', orderId, null, {
+    status: 'pending', subtotal, tax_total: taxTotal, total_amount: total,
+  });
+  return getOrderById(client, orderId);
+}
+
 export async function getOrderById(client: PoolClient, orderId: string): Promise<Order> {
   const ctx = await requireCtx(client);
   const res = await client.query(
@@ -418,12 +504,11 @@ export async function listOrdersForStaff(
 }
 
 /**
- * Cola de cocina (D7): solo pedidos aprobados (`accepted`, `in_preparing`, `ready`).
- * Los pedidos `pending` NO aparecen en cocina hasta ser aprobados por el mesero.
+ * Cola de cocina: incluye pedidos nuevos para que cocina los acepte directamente.
  */
 export async function listKitchenQueue(client: PoolClient): Promise<Order[]> {
   return listOrdersForStaff(client, {
-    statuses: ['accepted', 'in_preparing', 'ready'],
+    statuses: ['pending', 'accepted', 'in_preparing', 'ready'],
   });
 }
 

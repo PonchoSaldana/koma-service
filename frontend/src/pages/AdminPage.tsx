@@ -131,8 +131,11 @@ export function AdminPage() {
   const [workerRole, setWorkerRole] = useState<'waiter' | 'kitchen'>('waiter');
 
   const [taxIncluded, setTaxIncluded] = useState(true);
-  const [taxRate, setTaxRate] = useState('0.16');
+  const [taxRate, setTaxRate] = useState('0');
   const [receiptFooter, setReceiptFooter] = useState('');
+  const [restaurantLogoUrl, setRestaurantLogoUrl] = useState<string | null>(null);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [applyTaxRateConfirm, setApplyTaxRateConfirm] = useState(false);
 
   const notify = (msg: string) => {
     setFeedback(msg);
@@ -237,13 +240,65 @@ export function AdminPage() {
   };
 
   const loadSettings = useCallback(async () => {
-    const sRes = await apiRequest<{
-      settings: { tax_included_in_prices: boolean; default_tax_rate: number; receipt_footer: string | null };
-    }>('/api/admin/settings');
+    const [sRes, rRes] = await Promise.all([
+      apiRequest<{ settings: { tax_included_in_prices: boolean; default_tax_rate: number; receipt_footer: string | null } }>('/api/admin/settings'),
+      apiRequest<{ restaurant: { logo_url: string | null } }>('/api/admin/restaurant'),
+    ]);
     setTaxIncluded(sRes.settings.tax_included_in_prices);
     setTaxRate(String(sRes.settings.default_tax_rate));
     setReceiptFooter(sRes.settings.receipt_footer || '');
+    setRestaurantLogoUrl(rRes.restaurant.logo_url);
   }, []);
+
+  const handleUploadRestaurantLogo = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingLogo(true);
+    try {
+      const form = new FormData();
+      form.append('image', file);
+      const response = await fetch('/api/admin/uploads/product-image', {
+        method: 'POST', body: form, credentials: 'include',
+      });
+      const uploadData = await response.json().catch(() => null);
+      if (!response.ok || !uploadData?.image_url) throw new Error(uploadData?.message || 'No se pudo subir el logo');
+      await apiRequest('/api/admin/restaurant', {
+        method: 'PATCH', body: JSON.stringify({ logo_url: uploadData.image_url }),
+      });
+      setRestaurantLogoUrl(uploadData.image_url);
+      notify('Logo actualizado. Aparecerá en los recibos nuevos.');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'No se pudo guardar el logo.');
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  const handleRemoveRestaurantLogo = async () => {
+    try {
+      await apiRequest('/api/admin/restaurant', {
+        method: 'PATCH', body: JSON.stringify({ logo_url: null }),
+      });
+      setRestaurantLogoUrl(null);
+      notify('Logo quitado del restaurante.');
+    } catch (err) {
+      notify(err instanceof ApiError ? err.message : 'No se pudo quitar el logo.');
+    }
+  };
+
+  const handleApplyTaxRateToCatalog = async () => {
+    try {
+      for (const product of products) {
+        await apiRequest(`/api/admin/products/${product.id}`, {
+          method: 'PATCH', body: JSON.stringify({ tax_rate: Number(taxRate || 0) }),
+        });
+      }
+      await loadMenu();
+      setApplyTaxRateConfirm(false);
+      notify(`Tasa ${(Number(taxRate || 0) * 100).toFixed(0)}% aplicada a ${products.length} productos.`);
+    } catch (err) {
+      notify(err instanceof ApiError ? err.message : 'No se pudo actualizar todo el catálogo. Revisa los productos e inténtalo de nuevo.');
+    }
+  };
 
   useEffect(() => {
     if (tab === 'menu') {
@@ -254,7 +309,10 @@ export function AdminPage() {
     if (tab === 'tables') void loadTables();
     if (tab === 'workers') void loadWorkers();
     if (tab === 'reports') void loadReports();
-    if (tab === 'settings') void loadSettings();
+    if (tab === 'settings') {
+      void loadSettings();
+      void loadMenu().catch(() => notify('No se pudo cargar el catálogo para configurar impuestos.'));
+    }
   }, [tab, loadMenu, loadTables, loadWorkers, loadReports, loadSettings]);
 
   const handleCreateCategory = async (e: FormEvent) => {
@@ -346,7 +404,7 @@ export function AdminPage() {
             name: prodName,
             description: prodDescription.trim() || null,
             price: parseFloat(prodPrice),
-            tax_rate: prodTaxRate.trim() ? parseFloat(prodTaxRate) : undefined,
+            tax_rate: prodTaxRate.trim() ? parseFloat(prodTaxRate) : Number(taxRate || 0),
             category_id: prodCatId || null,
             image_url: prodImageUrl || null,
           }),
@@ -705,11 +763,11 @@ export function AdminPage() {
                     max="1"
                     value={prodTaxRate}
                     onChange={(e) => setProdTaxRate(e.target.value)}
-                    placeholder="Predeterminado: 16%"
+                    placeholder={`Predeterminado: ${(Number(taxRate || 0) * 100).toFixed(0)}%`}
                     className="w-full min-h-[42px] rounded-xl border border-[#E5E3DF] px-3 text-sm"
                   />
                   <p className="mt-1 text-xs text-[#71717A]">
-                    Si lo dejas vacío, se usa el 16% predeterminado. Para no aplicar impuesto, escribe 0.
+                    Si lo dejas vacío, se usa la tasa configurada. Actualmente es {(Number(taxRate || 0) * 100).toFixed(0)}%; escribe 0 si no aplicas impuesto.
                   </p>
                 </div>
                 <select
@@ -1202,7 +1260,7 @@ export function AdminPage() {
 
         {tab === 'settings' && (
           <form onSubmit={handleSaveSettings} className="koma-card max-w-lg rounded-3xl p-6 space-y-4">
-            <h2 className="font-display text-lg font-bold">Configuración de impuestos y recibos</h2>
+            <h2 className="font-display text-lg font-bold">Configuración de impuestos, recibos y logo</h2>
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -1210,17 +1268,45 @@ export function AdminPage() {
                 onChange={(e) => setTaxIncluded(e.target.checked)}
                 className="h-4 w-4 accent-[#E85D2A]"
               />
-              Precios incluyen impuestos por defecto
+              Los precios capturados ya incluyen la tasa indicada
             </label>
             <div>
-              <label className="block text-xs font-medium mb-1">Tasa de impuesto (ej. 0.16)</label>
+              <label className="block text-xs font-medium mb-1">Tasa predeterminada (0 para no cobrar impuesto; 0.16 = 16%)</label>
               <input
+                required
                 type="number"
                 step="0.01"
+                min="0"
+                max="1"
                 value={taxRate}
                 onChange={(e) => setTaxRate(e.target.value)}
                 className="w-full min-h-[42px] rounded-xl border border-[#E5E3DF] px-3 text-sm"
               />
+              <p className="mt-1 text-xs text-[#71717A]">Cambiar esta tasa afecta nuevos platillos. Para actualizar los existentes, aplica la tasa al catálogo.</p>
+              <button type="button" onClick={() => setApplyTaxRateConfirm(true)} disabled={products.length === 0} className="mt-2 min-h-10 w-full rounded-xl border border-[#E5E4E0] px-3 text-xs font-semibold text-[#52525B] hover:bg-[#F9F8F6] disabled:opacity-50">
+                Aplicar {(Number(taxRate || 0) * 100).toFixed(0)}% a los {products.length} productos actuales
+              </button>
+            </div>
+            <div className="space-y-2 border-t border-[#E5E4E0] pt-4">
+              <div>
+                <label className="block text-sm font-semibold">Logo del restaurante</label>
+                <p className="mt-1 text-xs text-[#71717A]">Se incluirá en los recibos PDF descargados por el cliente.</p>
+              </div>
+              {restaurantLogoUrl ? (
+                <div className="flex items-center gap-3 rounded-2xl border border-[#E5E4E0] bg-[#F9F8F6] p-3">
+                  <img src={sanitizeUrl(restaurantLogoUrl) || ''} alt="Logo del restaurante" className="h-14 w-14 rounded-xl bg-white object-contain p-1" />
+                  <span className="min-w-0 flex-1 text-xs font-medium text-[#52525B]">Logo listo para el recibo</span>
+                  <button type="button" onClick={() => void handleRemoveRestaurantLogo()} aria-label="Quitar logo" className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#52525B] hover:bg-white hover:text-red-600">
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <label className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#E5E4E0] bg-[#F9F8F6] px-3 text-xs font-semibold text-[#52525B] hover:border-[#E85D2A]">
+                  <ImagePlus className="h-4 w-4 text-[#E85D2A]" />
+                  {uploadingLogo ? 'Subiendo logo…' : 'Subir logo (JPG, PNG o WebP)'}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploadingLogo} onChange={(e) => void handleUploadRestaurantLogo(e.target.files?.[0])} className="sr-only" />
+                </label>
+              )}
             </div>
             <div>
               <label className="block text-xs font-medium mb-1">Pie de comprobante</label>
@@ -1257,6 +1343,16 @@ export function AdminPage() {
         tone="danger"
         onConfirm={handleArchiveCategory}
         onCancel={() => setDeleteCategoryTarget(null)}
+      />
+
+      <ActionModal
+        open={applyTaxRateConfirm}
+        title="Actualizar impuesto del catálogo"
+        description={`Se cambiará la tasa a ${(Number(taxRate || 0) * 100).toFixed(0)}% en ${products.length} productos y bebidas de este restaurante. Los pedidos y recibos históricos conservarán sus importes originales.`}
+        confirmLabel="Aplicar tasa"
+        tone={Number(taxRate || 0) === 0 ? 'danger' : 'primary'}
+        onConfirm={handleApplyTaxRateToCatalog}
+        onCancel={() => setApplyTaxRateConfirm(false)}
       />
 
       <ActionModal

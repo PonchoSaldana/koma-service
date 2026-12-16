@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 
 export type RealtimeEventType =
   | 'order.created'
+  | 'order.updated'
   | 'order.status_changed'
   | 'bill.requested'
   | 'bill.status_changed'
