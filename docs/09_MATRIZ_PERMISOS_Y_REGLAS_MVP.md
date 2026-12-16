@@ -11,8 +11,8 @@ Este documento consolida la matriz de permisos por rol y las reglas de negocio d
 | `platform_admin` | Plataforma | Administra restaurantes, estados de cuenta, planes; métricas globales agregadas y auditadas. No accede rutinariamente a datos operativos de un restaurante concreto. |
 | `restaurant_owner` | Restaurante | Dueño del negocio. Acceso total al propio restaurante: configuración, catálogo, mesas, trabajadores, reportes, cuentas y pagos. |
 | `restaurant_admin` | Restaurante | Administrador operativo del restaurante. Casi todo el acceso del dueño, salvo configuración de plataforma y suscripción (según plan). |
-| `waiter` / `mesero` | Restaurante | Toma pedidos, atiende mesas, registra pagos, gestiona cuentas, consulta estado de mesas. |
-| `kitchen` / `cocina` | Restaurante | Ve cola de preparación, cambia estados de platos (`in_preparing`, `ready`). |
+| `waiter` / `mesero` | Restaurante | Vista exclusiva `/mesero`: toma pedidos, aprueba pedidos QR, atiende mesas, registra pagos, gestiona cuentas, consulta estado de mesas. No accede a `/cocina` ni `/admin`. |
+| `kitchen` / `cocina` | Restaurante | Vista exclusiva `/cocina`: ve cola de preparación aprobada, cambia estados de platos (`in_preparing`, `ready`). No accede a `/mesero` ni `/admin`. |
 | `customer` / `cliente` | Sesión de mesa | Sin registro obligatorio. Accede solo a su propia sesión mediante device-token vinculado al QR escaneado. |
 
 Un trabajador puede tener **una sola membresía activa por restaurante** en el MVP; puede pertenecer a varios restaurantes mediante membresías separadas, pero cada consulta/operación se acota al restaurante del contexto autenticado. No se concede acceso solo por conocer un `restaurant_id`.

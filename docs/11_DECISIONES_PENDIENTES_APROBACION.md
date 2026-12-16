@@ -9,7 +9,7 @@ Lista de decisiones tras la segunda iteración de arquitectura. Las decisiones *
 | # | Decisión | Valor aprobado |
 |---|---|---|
 | D1 | **Lenguaje y framework del backend** | Node.js y TypeScript. Arquitectura de monolito modular. PostgreSQL como base de datos principal. Aislamiento multi-tenant mediante RLS. |
-| D2 | **Registro de restaurantes** | Self-registration del propietario permitido. Alta manual desde panel SaaS permitida. Verificación de correo electrónico requerida antes de activar el restaurante. Estados de registro y activación para controlar el onboarding. |
+| D2 | **Registro y alta de restaurantes** | Self-registration del propietario permitido (correo del negocio opcional) + alta manual desde panel SaaS. Las cuentas auto-registradas quedan en estado `pending` hasta que el administrador de plataforma (`platform_admin`) las dé de alta (`active`), pudiendo también pausarlas (`suspended`) por falta de pago. |
 | D3 | **Impuestos** | Precios con impuestos incluidos por defecto. Cada restaurante configura su tratamiento de impuestos. Snapshots de precios, tasas e importes en operaciones históricas. Los cambios no modifican pedidos anteriores. |
 | D4 | **Métodos de pago** | Efectivo, tarjeta mediante terminal física, transferencia bancaria, otros medios. Múltiples registros parciales por cuenta. No almacenar números completos de tarjetas, CVV ni información sensible. Sin pasarela de pago en el MVP. |
 | D5 | **Propinas** | Opcionales. Importes fijos o porcentajes. Almacenadas separadas del consumo. Asociadas al pago correspondiente. Identificar al empleado receptor cuando corresponda. Sin reparto automático en el MVP. |

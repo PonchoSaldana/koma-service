@@ -2,18 +2,22 @@
 
 **Plataforma:** Koma  
 **Fecha:** 15 de diciembre de 2026  
-**Sprint actual:** Sprint 10 — Frontend MVP de Koma (**COMPLETADO**)  
-**Versión:** 2.0.0 (Backend + Frontend MVP completos y verificados)
+**Sprint actual:** MVP Backend + Frontend Completo (Sprints 1–10 + Refinamiento UX/Seguridad)  
+**Versión:** 2.1.0 (Migraciones 001–009 verificadas contra PostgreSQL 18.1)
 
 ---
 
 ## Resumen ejecutivo
 
-Se completó el **Frontend MVP de Koma** (`frontend/`) conectado al backend Node.js + TypeScript + PostgreSQL RLS:
-- **Backend:** 6 migraciones SQL con `FORCE ROW LEVEL SECURITY` (D10), `npx tsc --noEmit` (0 errores), `npm test` (**8/8 suites, 54/54 pruebas aprobadas**), `GET /api/auth/me` con cookies `HttpOnly; SameSite=Strict`.
-- **Frontend (`frontend/`):** React 19 + Vite 6 + TypeScript + Tailwind CSS v4 + GSAP + Lucide + `qrcode.react` + PWA manifest y logos de Koma (`frontend/public/brand/`).
-- **Build y seguridad (`web-security-guard`):** `npm run build` en verde (`dist/`), **0 violaciones** (sin `console.*` en producción, sin JWTs en `localStorage`/`sessionStorage`, sin `dangerouslySetInnerHTML`/`eval`).
-- **Pantallas:** Landing (`/`), Registro + verificación (`/registro`), Login (`/login`), PWA Cliente QR con SSE (`/m/:token`), Cocina KDS (`/cocina`), Mesero (`/mesero`), Administración (`/admin`) y Panel SaaS (`/saas`).
+Se completó y verificó la plataforma **Koma** (backend + frontend MVP) contra PostgreSQL 18.1 real en Windows:
+- **Base de datos y migraciones (`001`–`009`):** esquema multi-tenant con `FORCE ROW LEVEL SECURITY` (D10), participantes por sesión (D13), división de cuenta (D12), catálogo de menú, onboarding y planes, operadores globales `platform_admins`, listado controlado de restaurantes y `users.username` para empleados.
+- **Backend (`src/`):** Node.js + TypeScript + Express 5 + Pool singleton `pg`, cookies `HttpOnly; SameSite=Strict` (`staff_token` y `device_token`), rate limiting en endpoints públicos, validación UUID/URL, `bcrypt >= 12`, SSE aislado por restaurante/sesión, reportes financieros D11 con `cost_snapshot`, y borrado/archivado seguro de mesas.
+- **Frontend (`frontend/`):** React 19 + Vite 6 + TypeScript + Tailwind CSS v4 + GSAP + Lucide + `qrcode.react` con paleta oficial de **Koma** (Terracota `#E85D2A`, `#C94A1C`, `#FFF3EE`, `#FFFFFF`, `#F9F8F6`, `#E5E4E0`, `#52525B`, `#18181B` y estados semánticos) y logo principal `koma-sinfondo.png`.
+- **Flujos clave:**
+  - Landing sin tecnicismos con simulador interactivo (`Cliente / Mesero / Cocina`).
+  - Registro de restaurantes con correo de negocio opcional y contraseña segura en vivo (`<PasswordInput>` con ojito); la cuenta queda `pending` hasta que el Superadmin (`/saas`) la dé de alta (`active`) o la pause por falta de pago (`suspended`).
+  - Login unificado (`Restaurante` / `Entrar como empleado` con usuario y contraseña) y vistas estrictamente separadas: Mesero (`/mesero`), Cocina (`/cocina`), Administración (`/admin`) y Superadmin (`/saas`).
+  - PWA instalable habilitada para el restaurante/equipo y bloqueada en rutas de comensales (`/m/:token`).
 - **Repositorio:** `https://github.com/PonchoSaldana/saas-restaurantes` (rama `main`).
 
 ---

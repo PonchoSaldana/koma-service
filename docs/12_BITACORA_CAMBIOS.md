@@ -139,7 +139,26 @@
 5. `tests/isolation/multi-tenant-isolation.test.ts`: corregido error de sintaxis, orden de inserción de `roles`, creación de `table_sessions` antes de `orders`, separación de `adminPool` (seed/cleanup) y `appPool` (`saas_app`, pruebas RLS reales), y verificación explícita de `rolbypassrls = false` y `relforcerowsecurity = true`.
 6. `.gitignore` creado y repositorio sincronizado con `https://github.com/PonchoSaldana/saas-restaurantes` (`main`).
 
-**Siguiente paso:** Pruebas piloto en navegador real (`npm run dev` en backend + `npm run dev` en `frontend/`) y preparación de despliegue en Hostinger VPS (D9).
+**Siguiente paso:** Pruebas piloto en restaurante real y preparación de despliegue en Hostinger VPS (D9).
+
+## Refinamiento de identidad Koma, Superadmin, empleados y UX (15 de diciembre de 2026)
+
+1. **Identidad visual y Landing (`frontend/`):**
+   - Aplicada la **Paleta Oficial de Koma** (`#E85D2A`, `#C94A1C`, `#FFF3EE`, `#FFFFFF`, `#F9F8F6`, `#E5E4E0`, `#52525B`, `#18181B` y estados semánticos `#16A34A`, `#D97706`, `#DC2626`, `#2563EB`).
+   - Recortado margen transparente de `frontend/public/brand/koma-sinfondo.png` (`1377×353`) para tamaño protagonista en header, login, registro y panel.
+   - Eliminados todos los términos técnicos y menciones a prueba gratuita de `LandingPage.tsx` y `RegisterPage.tsx`; agregado simulador interactivo (`Cliente / Mesero / Cocina`).
+2. **PWA selectiva (`App.tsx`, `index.html`):**
+   - `PwaManifestController` habilita el manifest PWA para el equipo/administración y lo oculta/bloquea (`beforeinstallprompt`) en rutas de comensales (`/m/*`).
+3. **Superadmin (`007_platform_admins.sql`, `008_platform_restaurants_list.sql`, `SaasAdminPage.tsx`):**
+   - Tabla `platform_admins` + `app.is_platform_admin()`, `scripts/create-superadmin.js`, listado `GET /api/platform/restaurants` y botones para **Dar de alta**, **Pausar por falta de pago** y **Reactivar cuenta**.
+4. **Registro y contraseñas (`PasswordInput.tsx`, `onboarding/`):**
+   - `restaurant_email` opcional en registro (usa `owner_email` por defecto).
+   - `<PasswordInput>` con botón de ojo y barra + lista de seguridad en vivo (8+ caracteres, mayúscula, minúscula, número, carácter especial).
+5. **Empleados y separación de vistas (`009_employee_username.sql`, `memberships/`, `orders/routes.ts`, `LoginPage.tsx`, `AdminPage.tsx`):**
+   - Soporte de `users.username` para crear meseros y cocineros solo con usuario y contraseña (sin correo obligatorio); selector de puesto simplificado a **Mesero** y **Cocina**; pestaña **Entrar como empleado** en `/login`.
+   - Separación estricta de vistas: `waiter` solo accede a `/mesero` y `kitchen` solo a `/cocina`.
+6. **Mesas (`tables/`):**
+   - Etiqueta explícita **Número de personas (capacidad)** y endpoint `DELETE /api/admin/tables/:id` (borra si no tiene sesiones, o desactiva si tiene historial previo; bloquea si hay sesión abierta).
 
 ## Sprint 10 — Frontend MVP de Koma (15 de diciembre de 2026)
 
