@@ -4,6 +4,7 @@ import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useAuth, StaffRole } from '../context/AuthContext';
 import { ApiError } from '../lib/api';
 import { KomaLogo } from '../components/KomaLogo';
+import { PasswordInput } from '../components/PasswordInput';
 
 const HOME_BY_ROLE: Record<StaffRole, string> = {
   platform_admin: '/saas',
@@ -40,7 +41,10 @@ export function LoginPage() {
     <div className="min-h-screen bg-[#F9F8F6] flex flex-col justify-center px-4 py-10 sm:px-6 text-[#18181B]">
       <div className="mx-auto w-full max-w-md space-y-6">
         <div className="flex items-center justify-between">
-          <Link to="/" className="inline-flex items-center gap-2 text-sm font-medium text-[#52525B] hover:text-[#18181B]">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 text-sm font-medium text-[#52525B] hover:text-[#18181B]"
+          >
             <ArrowLeft className="h-4 w-4" />
             Inicio
           </Link>
@@ -49,14 +53,17 @@ export function LoginPage() {
 
         <form onSubmit={handleSubmit} className="koma-card rounded-3xl p-6 sm:p-8 space-y-5">
           <div>
-            <h1 className="font-display text-2xl font-bold">Acceso de personal</h1>
-            <p className="mt-1 text-sm text-[#5A5D62]">
-              Meseros, cocina y administración de restaurante.
+            <h1 className="font-display text-2xl font-bold">Iniciar sesión</h1>
+            <p className="mt-1 text-sm text-[#52525B]">
+              Acceso para dueños, meseros, cocina y administración.
             </p>
           </div>
 
           {error && (
-            <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <div
+              role="alert"
+              className="rounded-2xl border border-[#DC2626]/25 bg-[#DC2626]/10 px-4 py-3 text-sm text-[#DC2626]"
+            >
               {error}
             </div>
           )}
@@ -73,24 +80,17 @@ export function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="nombre@restaurante.com"
-              className="w-full min-h-[44px] rounded-xl border border-[#E5E3DF] bg-white px-3.5 text-sm focus:border-[#E85D2A] focus:outline-none"
+              className="w-full min-h-[44px] rounded-xl border border-[#E5E4E0] bg-white px-3.5 text-sm focus:border-[#E85D2A] focus:outline-none"
             />
           </div>
 
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium mb-1">
-              Contraseña
-            </label>
-            <input
-              id="password"
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl border border-[#E5E3DF] bg-white px-3.5 text-sm focus:border-[#E85D2A] focus:outline-none"
-            />
-          </div>
+          <PasswordInput
+            id="password"
+            label="Contraseña"
+            value={password}
+            onChange={setPassword}
+            autoComplete="current-password"
+          />
 
           <button
             type="submit"
@@ -101,7 +101,7 @@ export function LoginPage() {
             Entrar
           </button>
 
-          <p className="text-center text-xs text-[#5A5D62]">
+          <p className="text-center text-xs text-[#52525B]">
             ¿Aún no tienes restaurante?{' '}
             <Link to="/registro" className="font-semibold text-[#E85D2A] hover:underline">
               Regístrate aquí

@@ -12,6 +12,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import { StaffShell } from '../components/StaffShell';
+import { PasswordInput, isStrongPassword } from '../components/PasswordInput';
 import { apiRequest, ApiError } from '../lib/api';
 import { formatCurrency } from '../lib/format';
 
@@ -273,6 +274,10 @@ export function AdminPage() {
 
   const handleInviteWorker = async (e: FormEvent) => {
     e.preventDefault();
+    if (!isStrongPassword(workerPass)) {
+      notify('La contraseña debe cumplir todos los requisitos de seguridad.');
+      return;
+    }
     try {
       await apiRequest('/api/admin/workers', {
         method: 'POST',
@@ -577,14 +582,12 @@ export function AdminPage() {
                 placeholder="Correo"
                 className="w-full min-h-[42px] rounded-xl border border-[#E5E3DF] px-3 text-sm"
               />
-              <input
-                required
-                type="password"
-                minLength={8}
+              <PasswordInput
                 value={workerPass}
-                onChange={(e) => setWorkerPass(e.target.value)}
-                placeholder="Contraseña (mín. 8)"
-                className="w-full min-h-[42px] rounded-xl border border-[#E5E3DF] px-3 text-sm"
+                onChange={setWorkerPass}
+                placeholder="Contraseña segura"
+                showStrengthChecklist
+                compact
               />
               <select
                 value={workerRole}

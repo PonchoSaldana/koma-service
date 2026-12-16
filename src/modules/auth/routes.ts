@@ -108,10 +108,10 @@ authRouter.post(
       const primary = membershipsRes.rows[0];
 
       if (primary.restaurant_status === 'pending') {
-        throw new ForbiddenError('Debes verificar tu correo electrónico antes de operar el restaurante');
+        throw new ForbiddenError('Tu cuenta está pendiente de aprobación por el administrador de Koma.');
       }
       if (primary.restaurant_status === 'suspended' || primary.restaurant_status === 'cancelled') {
-        throw new ForbiddenError('El restaurante se encuentra suspendido o cancelado');
+        throw new ForbiddenError('Tu cuenta ha sido pausada por falta de pago o suspensión administrativa.');
       }
 
       const staffToken = generateStaffToken({

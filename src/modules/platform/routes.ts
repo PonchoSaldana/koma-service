@@ -7,6 +7,7 @@ import { onboardRestaurant } from '../onboarding/repository';
 import {
   createSubscriptionPlan,
   getPlatformAggregatedMetrics,
+  listPlatformRestaurants,
   listSubscriptionPlans,
   setRestaurantStatusAsPlatform,
 } from './subscriptions/repository';
@@ -66,6 +67,19 @@ platformRouter.post(
       }
       const plan = await createSubscriptionPlan(parsed.data);
       res.status(201).json({ plan });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+platformRouter.get(
+  '/api/platform/restaurants',
+  requireStaffAuth(['platform_admin']),
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const restaurants = await listPlatformRestaurants();
+      res.status(200).json({ restaurants });
     } catch (error) {
       next(error);
     }

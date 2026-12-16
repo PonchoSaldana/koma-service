@@ -5,7 +5,7 @@ import { ConflictError, NotFoundError, ValidationError } from '../../shared/erro
 
 export interface RegisterRestaurantInput {
   restaurant_name: string;
-  restaurant_email: string;
+  restaurant_email?: string;
   address?: string;
   currency?: string;
   timezone?: string;
@@ -53,13 +53,15 @@ export async function onboardRestaurant(
   const verificationToken =
     initialStatus === 'pending' ? randomBytes(32).toString('base64url') : null;
 
+  const restaurantEmail = (input.restaurant_email || '').trim() || input.owner_email;
+
   const res = await query(
     `SELECT restaurant_id, user_id, subscription_id, status
      FROM app.onboard_restaurant($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
     [
       input.restaurant_name,
       slug,
-      input.restaurant_email.toLowerCase(),
+      restaurantEmail.toLowerCase(),
       input.address || null,
       (input.currency || 'MXN').toUpperCase(),
       input.timezone || 'America/Mexico_City',

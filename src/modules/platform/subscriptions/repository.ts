@@ -85,6 +85,23 @@ export async function setRestaurantStatusAsPlatform(
   return res.rows[0];
 }
 
+export interface PlatformRestaurantRow {
+  id: string;
+  name: string;
+  email: string;
+  slug: string;
+  status: string;
+  currency: string;
+  plan_name: string;
+  subscription_status: string;
+  created_at: Date;
+}
+
+export async function listPlatformRestaurants(): Promise<PlatformRestaurantRow[]> {
+  const res = await query(`SELECT * FROM app.platform_list_restaurants()`);
+  return res.rows;
+}
+
 export async function getPlatformAggregatedMetrics(): Promise<{
   total_restaurants: number;
   active_restaurants: number;

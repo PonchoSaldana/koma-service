@@ -4,14 +4,23 @@ import { ValidationError } from '../../shared/errors';
 import { createRateLimiter } from '../../shared/middleware/rate-limit';
 import { onboardRestaurant, verifyRestaurantEmail } from './repository';
 
+const strongPasswordSchema = z
+  .string()
+  .min(8, 'Mínimo 8 caracteres')
+  .max(128)
+  .regex(/[A-Z]/, 'Debe incluir una mayúscula')
+  .regex(/[a-z]/, 'Debe incluir una minúscula')
+  .regex(/[0-9]/, 'Debe incluir un número')
+  .regex(/[^A-Za-z0-9]/, 'Debe incluir un carácter especial');
+
 const registerSchema = z.object({
   restaurant_name: z.string().trim().min(2).max(255),
-  restaurant_email: z.string().trim().email(),
+  restaurant_email: z.string().trim().email().optional().or(z.literal('')),
   address: z.string().max(500).optional(),
   currency: z.string().length(3).optional(),
   timezone: z.string().min(3).max(64).optional(),
   owner_email: z.string().trim().email(),
-  owner_password: z.string().min(8).max(128),
+  owner_password: strongPasswordSchema,
   owner_full_name: z.string().trim().min(2).max(255),
   plan_code: z.string().max(100).optional(),
 });
