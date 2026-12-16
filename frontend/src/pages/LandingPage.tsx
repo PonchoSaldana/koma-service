@@ -81,11 +81,6 @@ export function LandingPage() {
 
           <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pt-12 pb-16 sm:px-6 lg:grid-cols-12 lg:pt-16 lg:pb-24">
             <div className="lg:col-span-6 space-y-6">
-              <div className="hero-stagger inline-flex items-center gap-2 rounded-full border border-[#E85D2A]/20 bg-[#FFF3EE] px-4 py-1.5 text-xs font-semibold text-[#C94A1C]">
-                <span className="h-2 w-2 rounded-full bg-[#E85D2A]" />
-                <span>Menú digital, pedidos y cobro para tu restaurante</span>
-              </div>
-
               <h1 className="hero-stagger font-display text-4xl font-extrabold tracking-tight text-[#18181B] sm:text-5xl lg:text-[54px] leading-[1.06]">
                 Atiende más rápido desde la mesa hasta la cocina.
               </h1>
