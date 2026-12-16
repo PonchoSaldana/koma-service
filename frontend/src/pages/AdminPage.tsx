@@ -102,7 +102,7 @@ export function AdminPage() {
   const [workerName, setWorkerName] = useState('');
   const [workerUsername, setWorkerUsername] = useState('');
   const [workerPass, setWorkerPass] = useState('');
-  const [workerRole, setWorkerRole] = useState<'waiter' | 'kitchen' | 'restaurant_admin'>('waiter');
+  const [workerRole, setWorkerRole] = useState<'waiter' | 'kitchen'>('waiter');
 
   const [taxIncluded, setTaxIncluded] = useState(true);
   const [taxRate, setTaxRate] = useState('0.16');
@@ -658,12 +658,11 @@ export function AdminPage() {
                 <select
                   id="workerRole"
                   value={workerRole}
-                  onChange={(e) => setWorkerRole(e.target.value as typeof workerRole)}
+                  onChange={(e) => setWorkerRole(e.target.value as 'waiter' | 'kitchen')}
                   className="w-full min-h-[42px] rounded-xl border border-[#E5E4E0] px-3 text-sm"
                 >
-                  <option value="waiter">Mesero (solo vista Mesero)</option>
-                  <option value="kitchen">Cocina (solo vista Cocina)</option>
-                  <option value="restaurant_admin">Administrador</option>
+                  <option value="waiter">Mesero</option>
+                  <option value="kitchen">Cocina</option>
                 </select>
               </div>
               <button

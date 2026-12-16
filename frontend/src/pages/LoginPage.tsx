@@ -70,7 +70,7 @@ export function LoginPage() {
                     : 'text-[#52525B] hover:text-[#18181B]'
                 }`}
               >
-                Dueño / Admin
+                Restaurante
               </button>
               <button
                 type="button"
@@ -92,7 +92,7 @@ export function LoginPage() {
             <p className="text-xs text-[#52525B]">
               {mode === 'employee'
                 ? 'Ingresa el usuario y contraseña que te dio el encargado del restaurante.'
-                : 'Acceso para propietarios y administradores de restaurante.'}
+                : 'Acceso con tu correo y contraseña.'}
             </p>
           </div>
 
