@@ -1,5 +1,9 @@
 # Koma — Plataforma SaaS para Restaurantes
 
+<p>
+  <img src="assets/koma/logos/koma-sinfondo.png" alt="Koma — Plataforma SaaS para Restaurantes" width="240" />
+</p>
+
 Plataforma SaaS multi-restaurante para menú digital, pedidos por QR en mesa, operación de meseros y cocina en tiempo real, cuentas, pagos parciales, división de consumo, personal y reportes financieros.
 
 ---
