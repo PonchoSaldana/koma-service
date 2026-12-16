@@ -108,7 +108,7 @@ export function AdminPage() {
   const [prodName, setProdName] = useState('');
   const [prodDescription, setProdDescription] = useState('');
   const [prodPrice, setProdPrice] = useState('');
-  const [prodTaxRate, setProdTaxRate] = useState('0.16');
+  const [prodTaxRate, setProdTaxRate] = useState('');
   const [prodCatId, setProdCatId] = useState('');
   const [prodImageUrl, setProdImageUrl] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -243,7 +243,11 @@ export function AdminPage() {
   }, []);
 
   useEffect(() => {
-    if (tab === 'menu') void loadMenu();
+    if (tab === 'menu') {
+      void loadMenu().catch((err) => {
+        notify(err instanceof ApiError ? err.message : 'No se pudo cargar el catálogo. Revisa la conexión con la base de datos.');
+      });
+    }
     if (tab === 'tables') void loadTables();
     if (tab === 'workers') void loadWorkers();
     if (tab === 'reports') void loadReports();
@@ -258,10 +262,15 @@ export function AdminPage() {
         body: JSON.stringify({ name: catName }),
       });
       setCatName('');
-      await loadMenu();
       notify('Categoría creada.');
     } catch (err) {
       notify(err instanceof ApiError ? err.message : 'Error al crear categoría.');
+      return;
+    }
+    try {
+      await loadMenu();
+    } catch {
+      notify('La categoría se guardó, pero no se pudo actualizar el catálogo. Revisa la conexión y las migraciones de PostgreSQL.');
     }
   };
 
@@ -300,7 +309,7 @@ export function AdminPage() {
             name: prodName,
             description: prodDescription.trim() || null,
             price: parseFloat(prodPrice),
-            tax_rate: parseFloat(prodTaxRate),
+            tax_rate: prodTaxRate.trim() ? parseFloat(prodTaxRate) : undefined,
             category_id: prodCatId || null,
             image_url: prodImageUrl || null,
           }),
@@ -311,13 +320,18 @@ export function AdminPage() {
       setProdName('');
       setProdDescription('');
       setProdPrice('');
-      setProdTaxRate('0.16');
+      setProdTaxRate('');
       setProdCatId('');
       setProdImageUrl(null);
-      await loadMenu();
       notify(wasEditing ? 'Cambios del platillo guardados.' : 'Platillo agregado al menú.');
     } catch (err) {
       notify(err instanceof ApiError ? err.message : 'No se pudo guardar el platillo.');
+      return;
+    }
+    try {
+      await loadMenu();
+    } catch {
+      notify('El platillo se guardó, pero no se pudo actualizar el catálogo. Revisa la conexión y las migraciones de PostgreSQL.');
     }
   };
 
@@ -337,7 +351,7 @@ export function AdminPage() {
     setProdName('');
     setProdDescription('');
     setProdPrice('');
-    setProdTaxRate('0.16');
+    setProdTaxRate('');
     setProdCatId('');
     setProdImageUrl(null);
   };
@@ -593,19 +607,22 @@ export function AdminPage() {
                 />
                 <div>
                   <label className="mb-1 block text-xs font-medium text-[#52525B]" htmlFor="product-tax-rate">
-                    Tasa de impuesto (0.16 = 16%)
+                    Impuesto (opcional)
                   </label>
                   <input
                     id="product-tax-rate"
-                    required
                     type="number"
                     step="0.01"
                     min="0"
                     max="1"
                     value={prodTaxRate}
                     onChange={(e) => setProdTaxRate(e.target.value)}
+                    placeholder="Predeterminado: 16%"
                     className="w-full min-h-[42px] rounded-xl border border-[#E5E3DF] px-3 text-sm"
                   />
+                  <p className="mt-1 text-xs text-[#71717A]">
+                    Si lo dejas vacío, se usa el 16% predeterminado. Para no aplicar impuesto, escribe 0.
+                  </p>
                 </div>
                 <select
                   value={prodCatId}
