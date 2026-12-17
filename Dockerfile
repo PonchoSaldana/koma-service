@@ -4,6 +4,7 @@ WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend/ ./
+COPY assets/koma/logos/cel.png /app/assets/koma/logos/cel.png
 RUN npm run build
 
 # Etapa 2: Build del Backend (TypeScript -> JavaScript)
