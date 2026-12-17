@@ -99,6 +99,10 @@ Después de guardar variables, volumen y dominio:
 
 No configures las migraciones como comando de arranque: el servidor web no debe ejecutarlas en cada reinicio.
 
+### Bandeja de contacto
+
+Antes de habilitar el formulario de contacto en producción, aplica una sola vez `migrations/014_platform_contact_messages.sql` en PostgreSQL. Si falta, los endpoints de contacto responden `503` con el nombre de la migración; métricas, restaurantes y planes del panel SaaS siguen cargando de forma independiente.
+
 ## 7. Comprobación manual posterior al despliegue
 
 1. Abre `https://<dominio>/health` y `https://<dominio>/ready`; ambas deben responder `200`.

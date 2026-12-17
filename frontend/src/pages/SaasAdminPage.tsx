@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, PauseCircle, PlayCircle, Mail, Phone, Building2, MessageSquareText, CircleCheck } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, CheckCircle2, CircleCheck, Mail, MessageSquareText, PauseCircle, Phone, PlayCircle, RefreshCw, Search, Store, UsersRound, Building2 } from 'lucide-react';
 import { StaffShell } from '../components/StaffShell';
 import { StaffScreenSkeleton } from '../components/Skeleton';
 import { apiRequest, ApiError } from '../lib/api';
@@ -71,27 +71,39 @@ export function SaasAdminPage() {
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [restaurants, setRestaurants] = useState<PlatformRestaurant[]>([]);
   const [contactMessages, setContactMessages] = useState<ContactMessage[]>([]);
+  const [contactUnavailable, setContactUnavailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [restaurantSearch, setRestaurantSearch] = useState('');
 
   const load = useCallback(async () => {
+    setRefreshing(true);
     try {
-      const [mRes, pRes, rRes, cRes] = await Promise.all([
+      const [mRes, pRes, rRes] = await Promise.all([
         apiRequest<{ metrics: PlatformMetrics }>('/api/platform/metrics'),
         apiRequest<{ plans: PlanRow[] }>('/api/platform/plans'),
         apiRequest<{ restaurants: PlatformRestaurant[] }>('/api/platform/restaurants'),
-        apiRequest<{ messages: ContactMessage[] }>('/api/platform/contact-messages'),
       ]);
       setMetrics(mRes.metrics);
       setPlans(pRes.plans);
       setRestaurants(rRes.restaurants);
-      setContactMessages(cRes.messages);
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Error cargando panel SaaS.');
-    } finally {
-      setInitialLoading(false);
     }
+
+    try {
+      const cRes = await apiRequest<{ messages: ContactMessage[] }>('/api/platform/contact-messages');
+      setContactMessages(cRes.messages);
+      setContactUnavailable(false);
+    } catch {
+      setContactMessages([]);
+      setContactUnavailable(true);
+    }
+
+    setInitialLoading(false);
+    setRefreshing(false);
   }, []);
 
   useEffect(() => {
@@ -130,6 +142,11 @@ export function SaasAdminPage() {
     }
   };
 
+  const filteredRestaurants = restaurants.filter((restaurant) => {
+    const search = restaurantSearch.trim().toLocaleLowerCase('es-MX');
+    return !search || `${restaurant.name} ${restaurant.email} ${restaurant.slug}`.toLocaleLowerCase('es-MX').includes(search);
+  });
+
   if (initialLoading) {
     return (
       <StaffShell>
@@ -140,20 +157,34 @@ export function SaasAdminPage() {
 
   return (
     <StaffShell>
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-display text-2xl font-bold">Panel Superadmin Koma</h1>
-            <p className="text-xs text-[#52525B]">
-              Alta de restaurantes registrados y control de cuentas por pago
-            </p>
-          </div>
-          {feedback && (
-            <div className="rounded-xl bg-[#18181B] text-white px-4 py-2 text-xs font-semibold">
-              {feedback}
+      <div className="space-y-7 pb-8">
+        <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#18181B] px-5 py-6 text-white shadow-[0_24px_70px_rgba(24,24,27,0.12)] sm:px-8 sm:py-8">
+          <div aria-hidden="true" className="absolute -right-20 -top-28 -z-10 h-72 w-72 rounded-full bg-[#E85D2A]/35 blur-3xl" />
+          <div aria-hidden="true" className="absolute bottom-[-7rem] right-[26%] -z-10 h-56 w-56 rounded-full bg-[#F08A4B]/15 blur-3xl" />
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+            <div className="max-w-2xl">
+              <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#FFD7C7]">
+                <Store className="h-3.5 w-3.5" /> Centro de operaciones
+              </p>
+              <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Panel Superadmin</h1>
+              <p className="mt-2 max-w-xl text-sm leading-6 text-white/70 sm:text-base">
+                Administra altas, suscripciones y solicitudes desde un solo lugar.
+              </p>
             </div>
-          )}
-        </div>
+            <div className="flex flex-wrap items-center gap-3">
+              {feedback && <div role="status" className="rounded-xl bg-white/10 px-4 py-2.5 text-xs font-semibold text-white">{feedback}</div>}
+              <button
+                type="button"
+                onClick={() => void load()}
+                disabled={refreshing}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 text-sm font-semibold text-white transition hover:bg-white/15 disabled:opacity-60"
+              >
+                <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+                Actualizar
+              </button>
+            </div>
+          </div>
+        </section>
 
         {error && (
           <div className="rounded-2xl border border-[#DC2626]/25 bg-[#DC2626]/10 px-4 py-3 text-sm text-[#DC2626]">
@@ -162,45 +193,65 @@ export function SaasAdminPage() {
         )}
 
         {metrics && (
-          <div className="grid gap-4 sm:grid-cols-4">
-            <div className="koma-surface-card rounded-2xl p-4">
-              <p className="text-xs text-[#52525B]">Restaurantes totales</p>
-              <p className="font-display text-2xl font-bold mt-1">{metrics.total_restaurants}</p>
-            </div>
-            <div className="koma-surface-card rounded-2xl p-4">
-              <p className="text-xs text-[#52525B]">Activos</p>
-              <p className="font-display text-2xl font-bold mt-1 text-[#16A34A]">
-                {metrics.active_restaurants}
-              </p>
-            </div>
-            <div className="koma-surface-card rounded-2xl p-4">
-              <p className="text-xs text-[#52525B]">Pendientes de alta</p>
-              <p className="font-display text-2xl font-bold mt-1 text-[#D97706]">
-                {metrics.pending_restaurants}
-              </p>
-            </div>
-            <div className="koma-surface-card rounded-2xl p-4">
-              <p className="text-xs text-[#52525B]">Pausados</p>
-              <p className="font-display text-2xl font-bold mt-1 text-[#DC2626]">
-                {metrics.suspended_restaurants}
-              </p>
-            </div>
-          </div>
+          <section aria-label="Resumen de restaurantes" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <article className="group rounded-2xl border border-[#E9E5E1] bg-white p-4 shadow-[0_8px_28px_rgba(24,24,27,0.035)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(24,24,27,0.07)] sm:p-5">
+              <div className="flex items-start justify-between"><span className="text-xs font-semibold text-[#71717A]">Restaurantes totales</span><span className="rounded-xl bg-[#F5F4F2] p-2 text-[#52525B]"><Store className="h-4 w-4" /></span></div>
+              <p className="mt-4 font-display text-3xl font-extrabold tracking-tight">{metrics.total_restaurants}</p>
+              <p className="mt-1 text-[11px] text-[#71717A]">Cuentas registradas en Koma</p>
+            </article>
+            <article className="group rounded-2xl border border-emerald-100 bg-white p-4 shadow-[0_8px_28px_rgba(24,24,27,0.035)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(24,24,27,0.07)] sm:p-5">
+              <div className="flex items-start justify-between"><span className="text-xs font-semibold text-[#71717A]">Activos</span><span className="rounded-xl bg-emerald-50 p-2 text-emerald-700"><CheckCircle2 className="h-4 w-4" /></span></div>
+              <p className="mt-4 font-display text-3xl font-extrabold tracking-tight text-emerald-700">{metrics.active_restaurants}</p>
+              <p className="mt-1 text-[11px] text-[#71717A]">Operación habilitada</p>
+            </article>
+            <article className="group rounded-2xl border border-amber-100 bg-white p-4 shadow-[0_8px_28px_rgba(24,24,27,0.035)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(24,24,27,0.07)] sm:p-5">
+              <div className="flex items-start justify-between"><span className="text-xs font-semibold text-[#71717A]">Pendientes</span><span className="rounded-xl bg-amber-50 p-2 text-amber-700"><UsersRound className="h-4 w-4" /></span></div>
+              <p className="mt-4 font-display text-3xl font-extrabold tracking-tight text-amber-700">{metrics.pending_restaurants}</p>
+              <p className="mt-1 text-[11px] text-[#71717A]">Necesitan revisión de alta</p>
+            </article>
+            <article className="group rounded-2xl border border-rose-100 bg-white p-4 shadow-[0_8px_28px_rgba(24,24,27,0.035)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(24,24,27,0.07)] sm:p-5">
+              <div className="flex items-start justify-between"><span className="text-xs font-semibold text-[#71717A]">Pausados</span><span className="rounded-xl bg-rose-50 p-2 text-rose-700"><PauseCircle className="h-4 w-4" /></span></div>
+              <p className="mt-4 font-display text-3xl font-extrabold tracking-tight text-rose-700">{metrics.suspended_restaurants}</p>
+              <p className="mt-1 text-[11px] text-[#71717A]">Cuentas sin operación</p>
+            </article>
+          </section>
         )}
 
-        <section aria-labelledby="contact-inbox-title" className="koma-card space-y-4 rounded-3xl p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <section aria-labelledby="contact-inbox-title" className="rounded-3xl border border-[#E9E5E1] bg-white p-5 shadow-[0_10px_36px_rgba(24,24,27,0.04)] sm:p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <MessageSquareText className="h-5 w-5 text-[#E85D2A]" />
-              <h2 id="contact-inbox-title" className="font-display text-base font-bold">Mensajes de contacto</h2>
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF3EE] text-[#E85D2A]"><MessageSquareText className="h-5 w-5" /></span>
+              <div>
+                <h2 id="contact-inbox-title" className="font-display text-base font-bold">Mensajes de contacto</h2>
+                <p className="mt-0.5 text-xs text-[#71717A]">Consultas recibidas desde la página pública</p>
+              </div>
             </div>
-            <span className="rounded-full bg-[#FFF3EE] px-3 py-1 text-xs font-bold text-[#C94A1C]">
-              {contactMessages.filter((message) => message.status === 'new').length} nuevos
+            <span className="rounded-full bg-[#FFF3EE] px-3 py-1.5 text-xs font-bold text-[#C94A1C]">
+              {contactUnavailable ? 'No disponible' : `${contactMessages.filter((message) => message.status === 'new').length} nuevos`}
             </span>
           </div>
 
-          {contactMessages.length === 0 ? (
-            <p className="rounded-2xl bg-[#F9F8F6] px-4 py-6 text-center text-sm text-[#71717A]">Aún no hay mensajes. Las consultas del formulario aparecerán aquí.</p>
+          {contactUnavailable ? (
+            <div role="status" className="flex flex-col gap-4 rounded-2xl border border-amber-200 bg-amber-50/80 p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
+              <div className="flex gap-3">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-amber-700 shadow-sm"><AlertTriangle className="h-4 w-4" /></span>
+                <div>
+                  <p className="text-sm font-bold text-amber-950">La bandeja aún no está configurada en la base de datos</p>
+                  <p className="mt-1 max-w-3xl text-xs leading-5 text-amber-900/80">
+                    Aplica una sola vez <code className="rounded bg-white/80 px-1.5 py-0.5 font-semibold">migrations/014_platform_contact_messages.sql</code> en PostgreSQL para guardar y mostrar las consultas. El resto del panel y el alta de restaurantes siguen disponibles.
+                  </p>
+                </div>
+              </div>
+              <button type="button" onClick={() => void load()} disabled={refreshing} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-300 bg-white px-3.5 text-xs font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-60">
+                <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />Revisar de nuevo
+              </button>
+            </div>
+          ) : contactMessages.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#E5E4E0] bg-[#FAF9F7] px-4 py-8 text-center">
+              <MessageSquareText className="mx-auto h-6 w-6 text-[#A1A1AA]" />
+              <p className="mt-2 text-sm font-semibold text-[#3F3F46]">Aún no hay mensajes</p>
+              <p className="mt-1 text-xs text-[#71717A]">Las consultas del formulario de contacto aparecerán aquí.</p>
+            </div>
           ) : (
             <div className="grid gap-3 lg:grid-cols-2">
               {contactMessages.map((message) => (
@@ -235,23 +286,44 @@ export function SaasAdminPage() {
         </section>
 
         {/* Listado de restaurantes para dar de alta o pausar */}
-        <div className="koma-card rounded-3xl p-5 space-y-4">
-          <h2 className="font-display text-base font-bold">
-            Restaurantes ({restaurants.length})
-          </h2>
+        <section className="overflow-hidden rounded-3xl border border-[#E9E5E1] bg-white shadow-[0_10px_36px_rgba(24,24,27,0.04)]">
+          <div className="flex flex-col gap-4 border-b border-[#F0EEEB] px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div>
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F5F4F2] text-[#3F3F46]"><Store className="h-5 w-5" /></span>
+                <div>
+                  <h2 className="font-display text-base font-bold">Restaurantes</h2>
+                  <p className="mt-0.5 text-xs text-[#71717A]">Revisa solicitudes y administra el acceso a Koma.</p>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-col gap-2 min-[440px]:flex-row">
+              <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A1A1AA]" />
+                <input value={restaurantSearch} onChange={(event) => setRestaurantSearch(event.target.value)} placeholder="Buscar restaurante…" aria-label="Buscar restaurante" className="min-h-10 w-full rounded-xl border border-[#E9E5E1] bg-[#FAF9F7] pl-9 pr-3 text-xs outline-none transition focus:border-[#E85D2A] focus:bg-white" />
+              </div>
+              <span className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#F5F4F2] px-3.5 text-xs font-bold text-[#52525B]">{restaurants.length} cuentas</span>
+            </div>
+          </div>
 
           {restaurants.length === 0 ? (
-            <p className="text-sm text-[#52525B]">No hay restaurantes registrados todavía.</p>
+            <div className="px-5 py-10 text-center sm:px-6">
+              <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FAF9F7] text-[#A1A1AA]"><Store className="h-5 w-5" /></span>
+              <p className="mt-3 text-sm font-semibold text-[#3F3F46]">Todavía no hay restaurantes</p>
+              <p className="mt-1 text-xs text-[#71717A]">Cuando alguien complete el registro, su solicitud aparecerá aquí.</p>
+            </div>
+          ) : filteredRestaurants.length === 0 ? (
+            <p className="px-6 py-8 text-center text-sm text-[#71717A]">No encontramos restaurantes con esa búsqueda.</p>
           ) : (
-            <div className="divide-y divide-[#E5E4E0]">
-              {restaurants.map((r) => {
+            <div className="divide-y divide-[#F0EEEB] px-5 sm:px-6">
+              {filteredRestaurants.map((r) => {
                 const badge = STATUS_BADGE[r.status] || STATUS_BADGE.pending;
                 return (
                   <div
                     key={r.id}
-                    className="py-3.5 flex flex-wrap items-center justify-between gap-3"
+                    className="flex flex-wrap items-center justify-between gap-4 py-4"
                   >
-                    <div>
+                    <div className="min-w-[min(100%,18rem)] flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-bold text-sm text-[#18181B]">{r.name}</p>
                         <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.cls}`}>
@@ -262,6 +334,7 @@ export function SaasAdminPage() {
                         {r.email} · Plan {r.plan_name} · Registro:{' '}
                         {new Date(r.created_at).toLocaleDateString('es-MX')}
                       </p>
+                      <p className="mt-1 text-[11px] text-[#A1A1AA]">Suscripción: {r.subscription_status} · Identificador: {r.slug}</p>
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -301,22 +374,30 @@ export function SaasAdminPage() {
               })}
             </div>
           )}
-        </div>
+        </section>
 
-        <div className="koma-card rounded-3xl p-5 space-y-3">
-          <h2 className="font-display text-base font-bold">Planes de suscripción</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+        <section className="rounded-3xl border border-[#E9E5E1] bg-white p-5 shadow-[0_10px_36px_rgba(24,24,27,0.04)] sm:p-6">
+          <div className="mb-4 flex items-center gap-2.5">
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF3EE] text-[#E85D2A]"><ArrowUpRight className="h-5 w-5" /></span>
+            <div>
+              <h2 className="font-display text-base font-bold">Planes de suscripción</h2>
+              <p className="mt-0.5 text-xs text-[#71717A]">Precios y límites configurados en la plataforma.</p>
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {plans.map((p) => (
-              <div key={p.id} className="rounded-2xl border border-[#E5E4E0] p-4 space-y-1">
-                <p className="font-bold text-sm">{p.name}</p>
+              <div key={p.id} className="rounded-2xl border border-[#E9E5E1] bg-[#FAF9F7] p-4 transition hover:border-[#E85D2A]/30 hover:bg-white">
+                <div className="flex items-start justify-between gap-2"><p className="font-bold text-sm">{p.name}</p><span className="rounded-full bg-white px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[#71717A]">{p.code}</span></div>
+                <p className="mt-3 font-display text-xl font-extrabold">{formatCurrency(p.price_monthly_cents / 100)}<span className="ml-1 text-xs font-medium text-[#71717A]">/ mes</span></p>
                 <p className="text-xs text-[#52525B]">
-                  {formatCurrency(p.price_monthly_cents / 100)} / mes · Mesas: {p.max_tables ?? '∞'} ·
+                  Mesas: {p.max_tables ?? '∞'} ·
                   Equipo: {p.max_workers ?? '∞'}
                 </p>
               </div>
             ))}
           </div>
-        </div>
+          {plans.length === 0 && <p className="rounded-2xl border border-dashed border-[#E5E4E0] px-4 py-6 text-center text-sm text-[#71717A]">No se encontraron planes disponibles.</p>}
+        </section>
       </div>
     </StaffShell>
   );

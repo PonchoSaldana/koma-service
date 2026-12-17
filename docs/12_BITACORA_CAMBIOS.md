@@ -353,3 +353,9 @@ Todos los archivos listados en esta bitácora fueron creados o modificados y gua
 1. Se quitó la dependencia de SMTP del registro y el propietario puede iniciar sesión sin `email_verified_at`.
 2. El registro sigue creando el restaurante `pending`; el Superadmin debe activarlo antes de habilitar el acceso.
 3. Se retiraron el formulario de reenvío, la ruta y la pantalla de verificación, así como el módulo SMTP y sus variables de entorno. La tabla y función ya existentes en la migración 006 se conservan para una implementación futura.
+
+## Resiliencia y rediseño del panel Superadmin
+
+1. Métricas, restaurantes y planes se cargan separados de la bandeja de contacto para que una migración pendiente no vacíe el panel.
+2. Cuando faltan la tabla o funciones de la bandeja, la API devuelve un mensaje `503` que señala la migración `014_platform_contact_messages.sql`; el panel lo presenta como aviso local.
+3. Se reorganizó la vista con resumen de estados, búsqueda de restaurantes, tarjetas de lectura rápida y estados vacíos explícitos. No se ejecutó ninguna migración ni despliegue.

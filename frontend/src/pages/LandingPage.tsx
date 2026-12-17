@@ -369,13 +369,13 @@ export function LandingPage() {
                 <div className="relative mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FFF3EE] text-[#E85D2A] ring-8 ring-white"><ChefHat className="h-6 w-6" /></div>
                 <p className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#C94A1C]">03 · La cocina</p>
                 <h3 className="font-display text-xl font-extrabold">Prepara al momento</h3>
-                <p className="mt-2 text-sm leading-6 text-[#52525B]">La comanda aparece en la vista de cocina y el equipo actualiza su avance.</p>
+                <p className="mt-2 text-sm leading-6 text-[#52525B]">La orden aparece en la vista de cocina y el equipo actualiza su avance.</p>
               </article>
             </div>
             <div className="landing-reveal mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-semibold text-[#52525B] sm:mt-9 sm:gap-x-8">
               <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#E85D2A]" />Espacio privado por restaurante</span>
               <span className="inline-flex items-center gap-2"><BarChart3 className="h-4 w-4 text-[#E85D2A]" />Ventas y cuentas más claras</span>
-              <span className="inline-flex items-center gap-2"><Lock className="h-4 w-4 text-[#E85D2A]" />Accesos según cada puesto</span>
+              <span className="inline-flex items-center gap-2"><Lock className="h-4 w-4 text-[#E85D2A]" />Accesos según tu negocio</span>
             </div>
           </div>
         </section>
@@ -385,7 +385,7 @@ export function LandingPage() {
             <div className="space-y-5 lg:col-span-5">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#C94A1C]">Contacto directo</p>
-                <h2 className="mt-2 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Hablemos de tu restaurante</h2>
+                <h2 className="mt-2 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Hablemos de tu negocio</h2>
                 <p className="mt-3 max-w-md text-sm leading-6 text-[#52525B]">
                   Escríbeme o déjame tus datos. Recibiré tu mensaje en el panel de Koma y me pondré en contacto contigo.
                 </p>
