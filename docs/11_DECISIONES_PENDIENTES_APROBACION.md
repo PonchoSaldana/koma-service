@@ -51,7 +51,7 @@ Lista de decisiones tras la segunda iteración de arquitectura. Las decisiones *
 
 **Registro y onboarding:**
 3. ¿El propietario registrará su restaurante directamente (self-registration) o solo mediante alta manual del panel SaaS? ¿Ambas?
-4. ¿Se requiere verificación de email antes de activar el restaurante?
+4. Verificación de email: temporalmente desactivada por decisión del propietario; se retomará cuando se implemente el servicio de correo.
 
 **Operación en salón:**
 5. ¿Se aceptarán propinas y cómo se registrarán? → **Respondido (D5):** sí, opcionales, importes fijos o porcentajes, separadas del consumo.

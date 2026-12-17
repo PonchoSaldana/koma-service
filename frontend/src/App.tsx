@@ -4,7 +4,6 @@ import { AuthProvider, StaffRole, useAuth } from './context/AuthContext';
 import { LandingPage } from './pages/LandingPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { LoginPage } from './pages/LoginPage';
-import { VerifyEmailPage } from './pages/VerifyEmailPage';
 import { ClientMenuPage } from './pages/ClientMenuPage';
 import { KitchenPage } from './pages/KitchenPage';
 import { WaiterPage } from './pages/WaiterPage';
@@ -76,7 +75,6 @@ export function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/registro" element={<RegisterPage />} />
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/verificar-email" element={<VerifyEmailPage />} />
           <Route path="/m/:token" element={<ClientMenuPage />} />
 
           <Route

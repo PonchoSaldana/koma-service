@@ -46,7 +46,7 @@ authRouter.post(
       const password = parsed.data.password;
 
       const userRes = await query(
-        `SELECT id, email, username, password_hash, full_name, deleted_at, email_verified_at
+        `SELECT id, email, username, password_hash, full_name, deleted_at
          FROM users
          WHERE LOWER(email) = $1 OR LOWER(username) = $1
          LIMIT 1`,
@@ -111,10 +111,6 @@ authRouter.post(
       }
 
       const primary = membershipsRes.rows[0];
-
-      if (primary.role_name === 'restaurant_owner' && !user.email_verified_at) {
-        throw new ForbiddenError('Debes verificar tu correo antes de iniciar sesión. Revisa tu bandeja o reenvía el enlace desde el registro.');
-      }
 
       if (primary.restaurant_status === 'pending') {
         throw new ForbiddenError('Tu cuenta está pendiente de aprobación por el administrador de Koma.');

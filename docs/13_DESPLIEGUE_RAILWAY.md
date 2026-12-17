@@ -61,15 +61,6 @@ En la pestaña Variables del servicio Koma, configura referencias con el nombre 
 | `NODE_ENV` | `production` |
 | `CORS_ORIGIN` | `https://<dominio público exacto de Koma>` |
 | `DB_MAX_CONNECTIONS` | `10` (opcional; valor predeterminado actual) |
-| `APP_BASE_URL` | `https://<dominio público exacto de Koma>` |
-| `SMTP_HOST` | Host SMTP del proveedor transaccional |
-| `SMTP_PORT` | `587` (o el puerto indicado por tu proveedor) |
-| `SMTP_SECURE` | `false` para 587; `true` para 465 |
-| `SMTP_USER` | Usuario SMTP del proveedor |
-| `SMTP_PASSWORD` | Contraseña o clave SMTP secreta |
-| `SMTP_FROM` | Remitente verificado, por ejemplo `Koma <no-reply@tu-dominio.com>` |
-| `RATE_LIMIT_EMAIL_RESEND_MAX` | `5` reenvíos por hora y origen (opcional) |
-| `RATE_LIMIT_EMAIL_VERIFY_MAX` | `20` verificaciones por 15 minutos y origen (opcional) |
 
 Railway proporciona `PORT`; no lo fijes a un puerto distinto. No copies `DATABASE_URL` a Koma si contiene el usuario administrador. El código ahora permite conservar la URL como fuente de host/puerto y sobreescribir los campos con `DB_*`, pero configurar las cuatro referencias de conexión explícitas hace más visible qué rol se usa.
 
@@ -83,7 +74,7 @@ Configura un secreto nuevo directamente en Railway. No lo escribas en este docum
 
 No configures `VITE_API_BASE_URL` para el despliegue combinado: el cliente usa rutas relativas del mismo origen. El `CORS_ORIGIN` exacto debe coincidir con el dominio para evitar fallos si luego se separa el frontend.
 
-El registro en producción requiere `APP_BASE_URL`, `SMTP_HOST` y `SMTP_FROM`; también agrega usuario y contraseña SMTP si tu proveedor los pide. Sin esa configuración, el endpoint de registro no crea una cuenta que no podría verificar. Tras registrar, el propietario debe abrir el enlace recibido en menos de 24 horas; la pantalla permite solicitar un nuevo enlace.
+El registro no requiere SMTP por ahora. Cada alta pública queda en estado `pending`; el Superadmin debe activarla desde `/saas` antes de que el propietario inicie sesión. La verificación de correo queda diferida hasta integrar un proveedor transaccional.
 
 ## 5. Crear el primer Superadmin
 

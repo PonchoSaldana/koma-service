@@ -1,6 +1,6 @@
 import dotenv from 'dotenv';
 import { Pool } from 'pg';
-import { onboardRestaurant, verifyRestaurantEmail } from '../../src/modules/onboarding/repository';
+import { onboardRestaurant } from '../../src/modules/onboarding/repository';
 import { inviteWorker, listWorkers, updateWorkerMembership } from '../../src/modules/restaurant/memberships/repository';
 import {
   createSubscriptionPlan,
@@ -73,11 +73,10 @@ afterAll(async () => {
 describe('Sprint 9 — Onboarding (D2), trabajadores (HU-1.3), planes y panel SaaS', () => {
   let rest1Id: string;
   let owner1Id: string;
-  let verifToken: string;
   let rest2Id: string;
   let waiterMembershipId: string;
 
-  it('self-registration crea restaurante pending, suscripción trial y token de verificación (D2)', async () => {
+  it('self-registration crea restaurante pending y suscripción trial sin exigir SMTP (D2)', async () => {
     process.env.DB_USER = process.env.DB_APP_USER || 'saas_app';
     process.env.DB_PASSWORD = process.env.DB_APP_PASSWORD || 'change_me_in_production';
 
@@ -94,24 +93,24 @@ describe('Sprint 9 — Onboarding (D2), trabajadores (HU-1.3), planes y panel Sa
 
     rest1Id = result.restaurant_id;
     owner1Id = result.user_id;
-    verifToken = result.verification_token!;
     createdRestaurantIds.push(rest1Id);
 
     expect(result.status).toBe('pending');
-    expect(verifToken).toBeDefined();
-    expect(verifToken.length).toBeGreaterThanOrEqual(32);
+    expect(result).not.toHaveProperty('verification_token');
   });
 
-  it('verificación de email activa el restaurante y rechaza reutilizar el token (D2)', async () => {
-    const verified = await verifyRestaurantEmail(verifToken);
-    expect(verified.verified).toBe(true);
-    expect(verified.restaurant_id).toBe(rest1Id);
+  it('Superadmin puede activar el restaurante sin verificación de correo (D2)', async () => {
+    await setRestaurantStatusAsPlatform(rest1Id, 'active', owner1Id);
 
-    const restCheck = await adminPool.query(`SELECT status FROM restaurants WHERE id = $1`, [rest1Id]);
+    const restCheck = await adminPool.query(
+      `SELECT r.status, u.email_verified_at
+       FROM restaurants r JOIN restaurant_memberships rm ON rm.restaurant_id = r.id
+       JOIN users u ON u.id = rm.user_id
+       WHERE r.id = $1 AND u.id = $2`,
+      [rest1Id, owner1Id]
+    );
     expect(restCheck.rows[0].status).toBe('active');
-
-    // Reutilizar el mismo token debe fallar
-    await expect(verifyRestaurantEmail(verifToken)).rejects.toThrow();
+    expect(restCheck.rows[0].email_verified_at).toBeNull();
   });
 
   it('rechaza registro duplicado con el mismo email de propietario', async () => {

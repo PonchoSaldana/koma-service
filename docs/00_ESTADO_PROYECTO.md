@@ -27,7 +27,7 @@ Se completó y verificó la plataforma **Koma** (backend + frontend MVP) contra 
 | ID | Decisión | Valor aprobado |
 |----|----------|----------------|
 | D1 | Lenguaje y framework backend | Node.js + TypeScript, monolito modular, PostgreSQL, RLS |
-| D2 | Registro de restaurantes | Self-registration + alta manual SaaS, verificación de email, estados pending/active |
+| D2 | Registro de restaurantes | Self-registration + alta manual SaaS, estados pending/active; verificación de email temporalmente desactivada por falta de SMTP |
 | D3 | Impuestos | Precios con impuestos incluidos por defecto, configurables por restaurante, snapshots en histórico |
 | D4 | Métodos de pago | Efectivo, tarjeta (terminal física), transferencia, otros; pagos parciales; sin pasarela en línea; sin datos de tarjeta |
 | D5 | Propinas | Opcionales, importe fijo o porcentaje, separadas del consumo, asociadas al pago, sin reparto automático |

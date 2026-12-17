@@ -24,7 +24,7 @@ Motivo: equipo pequeño, costo operativo bajo, transacciones ACID simples entre 
 | Autenticación | Sesiones server-side + JWT de corto plazo | JWT único | Sesiones seguras, revocables, MFA opcional futuro |
 | Tiempo real | SSE (Server-Sent Events) recomendado, si la implementación y configuración del servidor lo permiten | Polling largo | Notificaciones servidor→cliente, cocina y admin sin complejidad de WebSockets |
 | Almacenamiento imágenes | S3 compatible (MinIO local / almacenamiento en VPS) | Sistema de archivos + backup | Fotos de productos, logos, QR para imprimir |
-| Correo transaccional | Servicio gestionado o SMTP propio | SMTP propio | Verificación de email, avisos, restablecimiento |
+| Correo transaccional | Servicio gestionado o SMTP propio (futuro) | Pendiente de implementar | Verificación de email, avisos y restablecimiento quedan diferidos |
 | Observabilidad | Logs estructurados + métricas básicas | Logs de archivo + monitoreo del proveedor | Trazabilidad de pagos y auditoría |
 | Hosting (frontend y backend) | **Railway** (despliegue inicial seleccionado) | Hostinger VPS | Despliegue del Dockerfile existente, dominio HTTPS administrado y servicios conectados por red privada; requiere limitar réplicas por SSE y volumen |
 | Base de datos | PostgreSQL privado en Railway | PostgreSQL autogestionado en VPS | Mantiene PostgreSQL/RLS; verificar permisos de roles y usar `saas_app` desde la API |
@@ -220,7 +220,7 @@ Si se pierde la conexión, el cliente recupera el estado al reconectar mediante 
 - Propinas: **opcionales**, importes fijos o porcentajes, almacenadas separadas del consumo, asociadas al pago.
 - Aprobación de pedidos: **requerida del mesero** antes de enviar a cocina (`pending → accepted`).
 - Cancelaciones: **cliente solicita, mesero autoriza**, con registro de quién solicita, quién autoriza y motivo.
-- Registro de restaurantes: **self-registration y alta manual SaaS**, con verificación de email antes de activar.
+- Registro de restaurantes: **self-registration y alta manual SaaS**. La verificación de email está desactivada temporalmente; el alta pública permanece `pending` hasta que el Superadmin la active.
 - FORCE RLS: **activado** en tablas multi-tenant críticas; rol de aplicación no elude RLS (D10).
 - Utilidad estimada: **solo con costos suficientes y confiables**; diferenciar ventas, costos y utilidad estimada; no presentar como resultado contable definitivo (D11).
 - División de cuenta: **aprobada para el MVP**; clientes pagan por separado, control de pagos parciales y saldo pendiente, idempotencia, trazabilidad (D12).

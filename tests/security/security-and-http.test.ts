@@ -60,7 +60,6 @@ afterAll(async () => {
 });
 
 describe('Seguridad Web (web-security-guard) y Flujo HTTP End-to-End', () => {
-  let verificationToken: string;
   let staffCookie: string;
   let productId: string;
   let qrToken: string;
@@ -73,7 +72,7 @@ describe('Seguridad Web (web-security-guard) y Flujo HTTP End-to-End', () => {
     expect(res.headers.get('content-security-policy')).toContain("default-src 'self'");
   });
 
-  it('bloquea login mientras el restaurante está pending y lo permite tras verificar email (cookie HttpOnly)', async () => {
+  it('bloquea login mientras el restaurante está pending y lo permite al activarlo sin verificar email (cookie HttpOnly)', async () => {
     const regRes = await fetch(`${baseUrl}/api/public/restaurants/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -88,9 +87,9 @@ describe('Seguridad Web (web-security-guard) y Flujo HTTP End-to-End', () => {
     expect(regRes.status).toBe(201);
     const regData: any = await regRes.json();
     createdRestaurantId = regData.restaurant_id;
-    verificationToken = regData.verification_token;
+    expect(regData.email_verification_required).toBe(false);
 
-    // Antes de verificar email: login bloqueado con 403
+    // La activación del Superadmin sigue siendo obligatoria.
     const blockedLogin = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -98,13 +97,11 @@ describe('Seguridad Web (web-security-guard) y Flujo HTTP End-to-End', () => {
     });
     expect(blockedLogin.status).toBe(403);
 
-    // Verificar email
-    const verifRes = await fetch(`${baseUrl}/api/public/auth/verify-email`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: verificationToken }),
-    });
-    expect(verifRes.status).toBe(200);
+    // Simula la activación que realiza el Superadmin en /saas.
+    await adminPool.query(
+      `UPDATE public.restaurants SET status = 'active' WHERE id = $1`,
+      [createdRestaurantId]
+    );
 
     // Login exitoso con cookie HttpOnly + SameSite=Strict
     const loginRes = await fetch(`${baseUrl}/api/auth/login`, {

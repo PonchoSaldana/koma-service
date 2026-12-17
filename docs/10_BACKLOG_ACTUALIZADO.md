@@ -14,8 +14,8 @@ Como propietario de un restaurante, quiero registrar mi restaurante en la plataf
   1. El formulario captura nombre, email, dirección, moneda y zona horaria.
   2. Al enviar, se crea el restaurante con estado `pending`/`trial` y una suscripción en prueba.
   3. Se crea el primer usuario con rol `restaurant_owner` vinculado al restaurante.
-  4. Se envía correo de verificación de email.
-  5. Sin verificación, el acceso está limitado a completar la verificación.
+  4. No se requiere correo ni SMTP para crear el registro.
+  5. El restaurante queda `pending`; el Superadmin lo activa antes de permitir el acceso.
 
 ### HU-1.2 Alta manual de restaurante desde el panel SaaS — P0
 Como administrador de plataforma, quiero crear un restaurante y su primer administrador para incorporar clientes de forma asistida.

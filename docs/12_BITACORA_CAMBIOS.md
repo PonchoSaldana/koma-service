@@ -347,3 +347,9 @@ Todos los archivos listados en esta bitácora fueron creados o modificados y gua
 2. Añadida la pantalla `/verificar-email`, el reenvío limitado de enlaces y estados de UI para el registro. Los tokens solo se exponen en ambientes no productivos.
 3. La verificación y almacenamiento reutilizan la tabla y función `email_verification_tokens`/`app.verify_restaurant_email` de la migración 006. No se agregó migración nueva.
 4. El login de propietarios exige correo verificado; los usuarios de empleados y el Superadmin conservan su autenticación actual.
+
+## Desactivación temporal de la verificación de correo
+
+1. Se quitó la dependencia de SMTP del registro y el propietario puede iniciar sesión sin `email_verified_at`.
+2. El registro sigue creando el restaurante `pending`; el Superadmin debe activarlo antes de habilitar el acceso.
+3. Se retiraron el formulario de reenvío, la ruta y la pantalla de verificación, así como el módulo SMTP y sus variables de entorno. La tabla y función ya existentes en la migración 006 se conservan para una implementación futura.

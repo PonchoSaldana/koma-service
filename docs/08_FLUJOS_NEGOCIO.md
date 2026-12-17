@@ -16,13 +16,12 @@ flowchart TD
     C --> E[Sistema crea restaurant (status: pending/trial) + suscripción en prueba]
     D --> E
     E --> F[Se crea primer usuario: rol owner/restaurant_admin vinculado al restaurante]
-    F --> G[Envío de correo de verificación de email]
-    G --> H{¿Email verificado?}
-    H -->|No| I[Acceso limitado: solo completar verificación]
-    H -->|Sí| J[Asistente de configuración inicial: categorías, productos, mesas, QR]
-    J --> K[Generación e impresión de QR por mesa]
-    K --> L[Restaurante activo: listo para operar]
-    style L fill:#e1f7e1,stroke:#2e7d32
+    F --> G[Cuenta pending hasta activación del Superadmin]
+    G --> H[Superadmin activa el restaurante]
+    H --> I[Asistente de configuración inicial: categorías, productos, mesas, QR]
+    I --> J[Generación e impresión de QR por mesa]
+    J --> K[Restaurante activo: listo para operar]
+    style K fill:#e1f7e1,stroke:#2e7d32
 ```
 
 **Caso alternativo / errores:**
