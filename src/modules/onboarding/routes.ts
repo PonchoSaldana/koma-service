@@ -1,8 +1,9 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
-import { ValidationError } from '../../shared/errors';
+import { AppError, ValidationError } from '../../shared/errors';
 import { createRateLimiter } from '../../shared/middleware/rate-limit';
-import { onboardRestaurant, verifyRestaurantEmail } from './repository';
+import { isVerificationEmailConfigured, sendVerificationEmail } from '../../shared/email/mailer';
+import { createResendVerificationToken, onboardRestaurant, verifyRestaurantEmail } from './repository';
 
 const strongPasswordSchema = z
   .string()
@@ -29,10 +30,26 @@ const verifyEmailSchema = z.object({
   token: z.string().trim().min(16),
 });
 
+const resendVerificationSchema = z.object({
+  email: z.string().trim().email().max(255),
+});
+
 const registerLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   maxRequests: parseInt(process.env.RATE_LIMIT_REGISTER_MAX || '10', 10),
   keyPrefix: 'public_register',
+});
+
+const resendVerificationLimiter = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  maxRequests: () => parseInt(process.env.RATE_LIMIT_EMAIL_RESEND_MAX || '5', 10),
+  keyPrefix: 'email_verification_resend',
+});
+
+const verifyEmailLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: () => parseInt(process.env.RATE_LIMIT_EMAIL_VERIFY_MAX || '20', 10),
+  keyPrefix: 'email_verification',
 });
 
 export const onboardingRouter = Router();
@@ -53,14 +70,70 @@ onboardingRouter.post(
         throw new ValidationError('Datos de registro inválidos');
       }
 
+      const emailConfigured = isVerificationEmailConfigured();
+      if (process.env.NODE_ENV === 'production' && !emailConfigured) {
+        throw new AppError('El correo de verificación no está configurado. Contacta al administrador de Koma.', 503);
+      }
+
       const result = await onboardRestaurant(parsed.data, 'pending');
+      let emailSent = false;
+      if (emailConfigured && result.verification_token) {
+        try {
+          await sendVerificationEmail({
+            email: parsed.data.owner_email,
+            fullName: parsed.data.owner_full_name,
+            token: result.verification_token,
+          });
+          emailSent = true;
+        } catch (error) {
+          console.error('No se pudo enviar el correo de verificación:', error instanceof Error ? error.message : 'Error SMTP');
+        }
+      }
       res.status(201).json({
         restaurant_id: result.restaurant_id,
         user_id: result.user_id,
         subscription_id: result.subscription_id,
         status: result.status,
         verification_required: true,
+        email_sent: emailSent,
         ...(process.env.NODE_ENV !== 'production' ? { verification_token: result.verification_token } : {}),
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+onboardingRouter.post(
+  '/api/public/auth/resend-verification',
+  resendVerificationLimiter,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = resendVerificationSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ValidationError('Correo electrónico inválido');
+      }
+      if (!isVerificationEmailConfigured()) {
+        throw new AppError('El correo de verificación no está configurado. Contacta al administrador de Koma.', 503);
+      }
+
+      const pendingAccount = await createResendVerificationToken(parsed.data.email);
+      if (pendingAccount) {
+        try {
+          await sendVerificationEmail({
+            email: pendingAccount.email,
+            fullName: pendingAccount.full_name,
+            token: pendingAccount.token,
+          });
+        } catch (error) {
+          console.error('No se pudo reenviar el correo de verificación:', error instanceof Error ? error.message : 'Error SMTP');
+        }
+      }
+
+      // Respuesta idéntica para no revelar si un correo tiene una cuenta pendiente.
+      res.status(200).json({
+        ok: true,
+        message: 'Si existe una cuenta pendiente para ese correo, enviaremos un nuevo enlace.',
       });
     } catch (error) {
       next(error);
@@ -74,6 +147,7 @@ onboardingRouter.post(
  */
 onboardingRouter.post(
   '/api/public/auth/verify-email',
+  verifyEmailLimiter,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const parsed = verifyEmailSchema.safeParse(req.body);

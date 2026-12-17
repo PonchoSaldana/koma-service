@@ -84,6 +84,47 @@ export async function onboardRestaurant(
   };
 }
 
+export async function createResendVerificationToken(
+  email: string
+): Promise<{ email: string; full_name: string; token: string } | null> {
+  const userRes = await query(
+    `SELECT id, email, full_name
+     FROM users
+     WHERE LOWER(email) = LOWER($1)
+       AND email_verified_at IS NULL
+       AND deleted_at IS NULL
+     LIMIT 1`,
+    [email.trim()]
+  );
+  if (!userRes.rows.length) return null;
+
+  const user = userRes.rows[0];
+  const membershipsRes = await query(
+    `SELECT restaurant_id
+     FROM app.get_user_memberships($1)
+     WHERE role_name = 'restaurant_owner' AND restaurant_status = 'pending'
+     ORDER BY restaurant_id
+     LIMIT 1`,
+    [user.id]
+  );
+  if (!membershipsRes.rows.length) return null;
+
+  const token = randomBytes(32).toString('base64url');
+  await query(
+    `UPDATE email_verification_tokens
+     SET used_at = NOW()
+     WHERE user_id = $1 AND used_at IS NULL`,
+    [user.id]
+  );
+  await query(
+    `INSERT INTO email_verification_tokens (user_id, restaurant_id, token, expires_at)
+     VALUES ($1, $2, $3, NOW() + INTERVAL '24 hours')`,
+    [user.id, membershipsRes.rows[0].restaurant_id, token]
+  );
+
+  return { email: user.email, full_name: user.full_name, token };
+}
+
 export async function verifyRestaurantEmail(
   token: string
 ): Promise<{ restaurant_id: string; user_id: string; verified: boolean }> {

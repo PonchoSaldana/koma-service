@@ -341,15 +341,9 @@ Todos los archivos listados en esta bitácora fueron creados o modificados y gua
 1. Añadido el componente compartido `Skeleton.tsx` y la animación `koma-shimmer`, respetando `prefers-reduced-motion`.
 2. Aplicado a la apertura del menú QR, resumen de cuenta, panel de sesión, administración, mesero, cocina y Superadmin para evitar pantallas vacías mientras llegan los datos.
 
-## Contacto comercial y bandeja Superadmin
+## Verificación de correo del propietario
 
-1. La landing muestra el teléfono `+52 249 279 1444`, correo `saldanaalfonso68@gmail.com` y un formulario de contacto con consentimiento.
-2. Los mensajes se guardan en `contact_messages`; la migración activa RLS/FORCE RLS y reserva la lectura/cambio de estado al Superadmin mediante funciones controladas.
-3. El panel `/saas` lista las consultas y permite marcarlas como leídas o cerrarlas. Se añaden límite por IP y honeypot al endpoint público.
-4. Agregada `migrations/014_platform_contact_messages.sql`. Debe ejecutarse en PostgreSQL antes de desplegar esta versión; no se aplicó a Railway.
-
-## Rediseño visual de la landing
-
-1. Se reemplazó el bloque oscuro de control por un flujo visual de tres pasos: cliente, mesero y cocina.
-2. Se reforzó el hero con jerarquía tipográfica, acentos de marca, tarjetas flotantes y movimiento suave con GSAP; las tarjetas aparecen al entrar en pantalla.
-3. Las animaciones se omiten cuando el sistema solicita movimiento reducido. Se conservaron los datos y el formulario de contacto, junto con el endpoint y la bandeja Superadmin existentes.
+1. El registro envía por SMTP un enlace de verificación de un solo uso con expiración de 24 horas; el proveedor se configura mediante variables SMTP y no queda ligado a una marca.
+2. Añadida la pantalla `/verificar-email`, el reenvío limitado de enlaces y estados de UI para el registro. Los tokens solo se exponen en ambientes no productivos.
+3. La verificación y almacenamiento reutilizan la tabla y función `email_verification_tokens`/`app.verify_restaurant_email` de la migración 006. No se agregó migración nueva.
+4. El login de propietarios exige correo verificado; los usuarios de empleados y el Superadmin conservan su autenticación actual.

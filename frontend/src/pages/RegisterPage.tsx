@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Clock, ArrowLeft, Loader2 } from 'lucide-react';
+import { Clock, ArrowLeft, Loader2, MailCheck, RotateCw } from 'lucide-react';
 import { apiRequest, ApiError } from '../lib/api';
 import { KomaLogo } from '../components/KomaLogo';
 import { PasswordInput, isStrongPassword } from '../components/PasswordInput';
@@ -9,6 +9,10 @@ export function RegisterPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState<'form' | 'pending'>('form');
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
+  const [verificationToken, setVerificationToken] = useState<string | null>(null);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [restaurantName, setRestaurantName] = useState('');
@@ -30,7 +34,7 @@ export function RegisterPage() {
 
     setLoading(true);
     try {
-      await apiRequest('/api/public/restaurants/register', {
+      const result = await apiRequest<{ email_sent?: boolean; verification_token?: string }>('/api/public/restaurants/register', {
         method: 'POST',
         body: JSON.stringify({
           restaurant_name: restaurantName,
@@ -43,11 +47,29 @@ export function RegisterPage() {
           owner_password: ownerPassword,
         }),
       });
+      setEmailSent(result.email_sent === true);
+      setVerificationToken(result.verification_token || null);
       setStep('pending');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo completar el registro.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setResending(true);
+    setResendMessage(null);
+    try {
+      const result = await apiRequest<{ message: string }>('/api/public/auth/resend-verification', {
+        method: 'POST',
+        body: JSON.stringify({ email: ownerEmail }),
+      });
+      setResendMessage(result.message);
+    } catch (err) {
+      setResendMessage(err instanceof ApiError ? err.message : 'No se pudo reenviar el correo. Inténtalo de nuevo.');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -73,7 +95,7 @@ export function RegisterPage() {
                   Registra tu restaurante en Koma
                 </h1>
                 <p className="mt-1 text-sm text-[#52525B]">
-                  Envía tu solicitud y el administrador de Koma dará de alta tu cuenta para comenzar.
+                  Te enviaremos un enlace al correo del propietario para confirmar la cuenta antes de iniciar sesión.
                 </p>
               </div>
 
@@ -204,14 +226,37 @@ export function RegisterPage() {
 
           {step === 'pending' && (
             <div className="text-center space-y-4 py-4">
-              <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#FFF3EE] text-[#E85D2A]">
-                <Clock className="h-7 w-7" />
+              <div className={`mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full ${emailSent ? 'bg-emerald-50 text-emerald-600' : 'bg-[#FFF3EE] text-[#E85D2A]'}`}>
+                {emailSent ? <MailCheck className="h-7 w-7" /> : <Clock className="h-7 w-7" />}
               </div>
-              <h1 className="font-display text-2xl font-bold">Solicitud enviada</h1>
+              <h1 className="font-display text-2xl font-bold">{emailSent ? 'Revisa tu correo' : 'Confirma tu correo'}</h1>
               <p className="text-sm text-[#52525B] max-w-md mx-auto leading-relaxed">
-                Registramos <strong>{restaurantName}</strong>. El administrador de Koma revisará y
-                dará de alta tu cuenta para que puedas iniciar sesión y operar tu salón.
+                Registramos <strong>{restaurantName}</strong> para <strong>{ownerEmail}</strong>. {emailSent
+                  ? 'Abre el enlace que te enviamos para verificar el correo. El enlace vence en 24 horas.'
+                  : 'Necesitas verificar el correo del propietario para activar el acceso.'}
               </p>
+              {verificationToken && (
+                <Link
+                  to={`/verificar-email?token=${encodeURIComponent(verificationToken)}`}
+                  className="mx-auto inline-flex min-h-11 items-center justify-center rounded-xl bg-[#FFF3EE] px-4 text-sm font-semibold text-[#C94A1C] hover:bg-[#FFE7DC]"
+                >
+                  Verificar correo de desarrollo
+                </Link>
+              )}
+              {!verificationToken && (
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleResendVerification()}
+                    disabled={resending}
+                    className="mx-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#E5E4E0] bg-white px-4 text-sm font-semibold text-[#18181B] hover:bg-[#F9F8F6] disabled:opacity-60"
+                  >
+                    {resending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCw className="h-4 w-4" />}
+                    Reenviar correo de verificación
+                  </button>
+                  {resendMessage && <p role="status" className="text-xs text-[#52525B]">{resendMessage}</p>}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => navigate('/login')}
