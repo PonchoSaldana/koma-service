@@ -324,3 +324,19 @@ Todos los archivos listados en esta bitácora fueron creados o modificados y gua
 5. `003_rls_policies.sql` ya no fija el nombre de base de datos al otorgar `CONNECT`; el script de Superadmin acepta URL administrativa.
 6. Las vistas operativas y de cliente resincronizan el estado al abrir o reconectar SSE.
 7. Documentada la preparación en `docs/13_DESPLIEGUE_RAILWAY.md`. No se ejecutaron migraciones ni despliegues.
+
+## Cobro con propina opcional y landing con vista móvil
+
+1. El modal de cobro del mesero permite elegir pago completo o parcial; los pagos parciales conservan el saldo pendiente y pueden repetirse.
+2. Se añadió una selección explícita para registrar propina opcional por importe fijo. La propina sigue guardándose separada del consumo mediante el endpoint y el esquema de pagos existentes; no se añadió pasarela de pago ni se modificó el backend.
+3. La landing reemplaza el simulador del hero por `assets/koma/logos/cel.png`; el Dockerfile copia el asset al contexto del frontend para empaquetarlo en el build de Railway.
+
+## Aviso de solicitud de cuenta en el panel de mesero
+
+1. Al recibir el evento SSE `bill.requested`, el panel avisa al mesero y abre la cuenta de esa sesión si no hay otro cobro abierto.
+2. La mesa queda marcada como solicitud recibida y el modal muestra las opciones existentes para cobrar todo junto o por partes, además de la propina opcional.
+
+## Pantallas de carga con skeleton y shimmer
+
+1. Añadido el componente compartido `Skeleton.tsx` y la animación `koma-shimmer`, respetando `prefers-reduced-motion`.
+2. Aplicado a la apertura del menú QR, resumen de cuenta, panel de sesión, administración, mesero, cocina y Superadmin para evitar pantallas vacías mientras llegan los datos.

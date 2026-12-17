@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { apiRequest, ApiError, sanitizeUrl } from '../lib/api';
 import { formatCurrency, formatTimeAgo, ORDER_STATUS_LABEL } from '../lib/format';
+import { ClientMenuSkeleton, ShimmerBlock } from '../components/Skeleton';
 
 interface Category {
   id: string;
@@ -419,12 +420,7 @@ export function ClientMenuPage() {
   };
 
   if (booting) {
-    return (
-      <div className="min-h-screen bg-[#F3F2F0] flex flex-col items-center justify-center gap-3 p-6">
-        <img src="/brand/koma-orange.webp" alt="Koma" className="h-14 w-14 rounded-2xl object-cover animate-pulse" />
-        <p className="text-sm font-medium text-[#5A5D62]">Abriendo tu mesa...</p>
-      </div>
-    );
+    return <ClientMenuSkeleton />;
   }
 
   if (bootError) {
@@ -694,7 +690,13 @@ export function ClientMenuPage() {
           <div className="koma-card rounded-3xl p-5 space-y-4">
             <h2 className="font-display text-lg font-bold">Cuenta de la mesa</h2>
             {!bill ? (
-              <p className="text-sm text-[#5A5D62]">Cargando resumen...</p>
+              <div role="status" aria-label="Cargando resumen de cuenta" aria-busy="true" className="space-y-3 py-2">
+                <span className="sr-only">Cargando resumen de cuenta…</span>
+                <ShimmerBlock className="h-4 w-full rounded-md" />
+                <ShimmerBlock className="h-4 w-4/5 rounded-md" />
+                <ShimmerBlock className="h-10 w-full rounded-xl" />
+                <ShimmerBlock className="h-4 w-3/5 rounded-md" />
+              </div>
             ) : (
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between text-[#5A5D62]">

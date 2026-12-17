@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ChefHat, Clock, CheckCircle2, Flame } from 'lucide-react';
 import { StaffShell } from '../components/StaffShell';
+import { StaffScreenSkeleton } from '../components/Skeleton';
 import { apiRequest, ApiError } from '../lib/api';
 import { formatTimeAgo, ORDER_STATUS_LABEL } from '../lib/format';
 
@@ -15,6 +16,7 @@ interface KitchenOrder {
 }
 
 export function KitchenPage() {
+  const [initialLoading, setInitialLoading] = useState(true);
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
   const [filter, setFilter] = useState<'all' | 'pending' | 'accepted' | 'in_preparing' | 'ready'>('all');
   const [error, setError] = useState<string | null>(null);
@@ -26,6 +28,8 @@ export function KitchenPage() {
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo cargar la cola de cocina.');
+    } finally {
+      setInitialLoading(false);
     }
   }, []);
 
@@ -64,6 +68,14 @@ export function KitchenPage() {
   };
 
   const visible = orders.filter((o) => filter === 'all' || o.status === filter);
+
+  if (initialLoading) {
+    return (
+      <StaffShell>
+        <StaffScreenSkeleton title="Cargando la cola de cocina" />
+      </StaffShell>
+    );
+  }
 
   return (
     <StaffShell>

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { StaffShell } from '../components/StaffShell';
 import { ActionModal } from '../components/ActionModal';
+import { AdminScreenSkeleton } from '../components/Skeleton';
 import { PasswordInput, isStrongPassword } from '../components/PasswordInput';
 import { apiRequest, ApiError, sanitizeUrl } from '../lib/api';
 import { formatCurrency, ORDER_STATUS_LABEL } from '../lib/format';
@@ -93,6 +94,7 @@ type AdminTab = 'menu' | 'tables' | 'workers' | 'reports' | 'settings';
 
 export function AdminPage() {
   const [tab, setTab] = useState<AdminTab>('menu');
+  const [loadingTab, setLoadingTab] = useState<AdminTab | null>('menu');
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const [categories, setCategories] = useState<Category[]>([]);
@@ -301,18 +303,23 @@ export function AdminPage() {
   };
 
   useEffect(() => {
-    if (tab === 'menu') {
-      void loadMenu().catch((err) => {
-        notify(err instanceof ApiError ? err.message : 'No se pudo cargar el catálogo. Revisa la conexión con la base de datos.');
-      });
-    }
-    if (tab === 'tables') void loadTables();
-    if (tab === 'workers') void loadWorkers();
-    if (tab === 'reports') void loadReports();
-    if (tab === 'settings') {
-      void loadSettings();
-      void loadMenu().catch(() => notify('No se pudo cargar el catálogo para configurar impuestos.'));
-    }
+    let active = true;
+    setLoadingTab(tab);
+    const loadTab = async () => {
+      try {
+        if (tab === 'menu') await loadMenu();
+        if (tab === 'tables') await loadTables();
+        if (tab === 'workers') await loadWorkers();
+        if (tab === 'reports') await loadReports();
+        if (tab === 'settings') await Promise.all([loadSettings(), loadMenu()]);
+      } catch (err) {
+        setFeedback(err instanceof ApiError ? err.message : 'No se pudo cargar esta sección. Revisa la conexión e inténtalo de nuevo.');
+      } finally {
+        if (active) setLoadingTab(null);
+      }
+    };
+    void loadTab();
+    return () => { active = false; };
   }, [tab, loadMenu, loadTables, loadWorkers, loadReports, loadSettings]);
 
   const handleCreateCategory = async (e: FormEvent) => {
@@ -646,6 +653,8 @@ export function AdminPage() {
           })}
         </div>
 
+        {loadingTab ? <AdminScreenSkeleton /> : (
+        <>
         {tab === 'menu' && (
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="space-y-5">
@@ -1323,6 +1332,8 @@ export function AdminPage() {
               Guardar cambios
             </button>
           </form>
+        )}
+        </>
         )}
       </div>
       <ActionModal

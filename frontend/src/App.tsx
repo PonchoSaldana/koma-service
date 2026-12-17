@@ -9,6 +9,7 @@ import { KitchenPage } from './pages/KitchenPage';
 import { WaiterPage } from './pages/WaiterPage';
 import { AdminPage } from './pages/AdminPage';
 import { SaasAdminPage } from './pages/SaasAdminPage';
+import { StaffScreenSkeleton } from './components/Skeleton';
 
 /**
  * Habilita la instalación PWA para el equipo y administradores,
@@ -52,8 +53,10 @@ function ProtectedStaffRoute({
   const { restaurant, loading } = useAuth();
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#FFFFFF] flex items-center justify-center text-sm text-[#52525B]">
-        Cargando sesión...
+      <div className="min-h-screen bg-[#F9F8F6] px-4 py-10 sm:px-8">
+        <div className="mx-auto max-w-5xl">
+          <StaffScreenSkeleton title="Cargando sesión" />
+        </div>
       </div>
     );
   }

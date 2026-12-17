@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, X, Truck, CreditCard, Lock, Plus, Minus, Search } from 'lucide-react';
 import { StaffShell } from '../components/StaffShell';
 import { ActionModal } from '../components/ActionModal';
+import { StaffScreenSkeleton } from '../components/Skeleton';
 import { apiRequest, ApiError } from '../lib/api';
 import { formatCurrency, formatTimeAgo, ORDER_STATUS_LABEL } from '../lib/format';
 
@@ -41,7 +42,9 @@ interface WaiterProduct {
 }
 
 export function WaiterPage() {
+  const [initialLoading, setInitialLoading] = useState(true);
   const [tables, setTables] = useState<StaffTable[]>([]);
+  const [billRequestSessionIds, setBillRequestSessionIds] = useState<Set<string>>(() => new Set());
   const [products, setProducts] = useState<WaiterProduct[]>([]);
   const [orders, setOrders] = useState<StaffOrder[]>([]);
   const [activeBill, setActiveBill] = useState<BillDetail | null>(null);
@@ -76,6 +79,8 @@ export function WaiterPage() {
       setProducts(pRes.products);
     } catch (err) {
       setFeedback(err instanceof ApiError ? err.message : 'Error cargando operación.');
+    } finally {
+      setInitialLoading(false);
     }
   }, []);
 
@@ -94,10 +99,46 @@ export function WaiterPage() {
           .catch(() => setFeedback('No se pudo actualizar la cuenta abierta.'));
       }
     };
+    const receiveBillRequest = (event: Event) => {
+      reload();
+      try {
+        const message = event as MessageEvent<string>;
+        const data = JSON.parse(message.data) as {
+          session_id?: string;
+          payload?: { session_id?: string };
+        };
+        const sessionId = data.session_id || data.payload?.session_id;
+        if (!sessionId) {
+          setFeedback('Una mesa solicitó la cuenta. Revisa las mesas ocupadas.');
+          return;
+        }
+
+        setBillRequestSessionIds((current) => new Set(current).add(sessionId));
+        setFeedback('Solicitud de cuenta recibida. Abriendo opciones de cobro…');
+        if (!activeBillIdRef.current) {
+          void apiRequest<{ bill: BillDetail }>(`/api/staff/sessions/${sessionId}/bill`, {
+            method: 'POST',
+          })
+            .then(({ bill }) => {
+              setActiveBill(bill);
+              setPayAmount(String(bill.amount_pending));
+              setPaymentMode('full');
+              setTipEnabled(false);
+              setTipAmount('0');
+              setFeedback('Solicitud de cuenta recibida. Elige si cobrar todo junto o por partes.');
+            })
+            .catch((err) => {
+              setFeedback(err instanceof ApiError ? err.message : 'Llegó la solicitud, pero no se pudo abrir la cuenta.');
+            });
+        }
+      } catch {
+        setFeedback('Una mesa solicitó la cuenta. Revisa las mesas ocupadas.');
+      }
+    };
     es.onopen = reload;
     es.addEventListener('order.created', reload);
     es.addEventListener('order.status_changed', reload);
-    es.addEventListener('bill.requested', reload);
+    es.addEventListener('bill.requested', receiveBillRequest);
     es.addEventListener('bill.status_changed', reloadBill);
     es.addEventListener('order.updated', reload);
     es.addEventListener('table.session_changed', reload);
@@ -152,6 +193,11 @@ export function WaiterPage() {
       setPaymentMode('full');
       setTipEnabled(false);
       setTipAmount('0');
+      setBillRequestSessionIds((current) => {
+        const next = new Set(current);
+        next.delete(sessionId);
+        return next;
+      });
     } catch (err) {
       setFeedback(err instanceof ApiError ? err.message : 'No se pudo abrir la cuenta.');
     }
@@ -239,6 +285,11 @@ export function WaiterPage() {
       setPaymentMode('full');
       setTipEnabled(false);
       setTipAmount('0');
+      setBillRequestSessionIds((current) => {
+        const next = new Set(current);
+        next.delete(activeBill.session_id);
+        return next;
+      });
       setFeedback('Pago registrado.');
       await loadAll();
     } catch (err) {
@@ -250,6 +301,11 @@ export function WaiterPage() {
     if (!activeBill) return;
     try {
       await apiRequest(`/api/staff/bills/${activeBill.id}/close`, { method: 'POST' });
+      setBillRequestSessionIds((current) => {
+        const next = new Set(current);
+        next.delete(activeBill.session_id);
+        return next;
+      });
       setActiveBill(null);
       setFeedback('Cuenta cerrada y mesa liberada.');
       await loadAll();
@@ -260,6 +316,14 @@ export function WaiterPage() {
 
   const pendingApproval = orders.filter((o) => o.status === 'pending');
   const readyToDeliver = orders.filter((o) => o.status === 'ready');
+
+  if (initialLoading) {
+    return (
+      <StaffShell>
+        <StaffScreenSkeleton title="Cargando el panel de mesero" />
+      </StaffShell>
+    );
+  }
 
   return (
     <StaffShell>
@@ -296,6 +360,11 @@ export function WaiterPage() {
                     {t.current_session_id ? 'Mesa Ocupada' : 'Libre'}
                   </span>
                 </div>
+                {t.current_session_id && billRequestSessionIds.has(t.current_session_id) && (
+                  <p className="rounded-lg bg-[#FFF3EE] px-2.5 py-1.5 text-[11px] font-bold text-[#C94A1C]" role="status">
+                    Solicitud de cuenta recibida
+                  </p>
+                )}
                 {t.current_session_id && (
                   <button
                     type="button"
@@ -303,7 +372,9 @@ export function WaiterPage() {
                     className="w-full min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1C1D1F] text-white text-xs font-semibold cursor-pointer"
                   >
                     <CreditCard className="h-3.5 w-3.5" />
-                    Ver cuenta / Cobrar
+                    {t.current_session_id && billRequestSessionIds.has(t.current_session_id)
+                      ? 'Cobrar cuenta solicitada'
+                      : 'Ver cuenta / Cobrar'}
                   </button>
                 )}
                 <button

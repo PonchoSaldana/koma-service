@@ -59,6 +59,24 @@ h1, h2, h3, h4, .font-display {
   box-shadow: 0 20px 40px rgba(24, 24, 27, 0.08);
 }
 
+.koma-skeleton {
+  background-color: #eeedea;
+  background-image: linear-gradient(
+    105deg,
+    transparent 28%,
+    rgba(255, 255, 255, 0.82) 48%,
+    transparent 68%
+  );
+  background-repeat: no-repeat;
+  background-size: 220% 100%;
+  animation: koma-shimmer 1.45s ease-in-out infinite;
+}
+
+@keyframes koma-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -120% 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

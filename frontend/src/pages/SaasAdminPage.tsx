@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, PauseCircle, PlayCircle } from 'lucide-react';
 import { StaffShell } from '../components/StaffShell';
+import { StaffScreenSkeleton } from '../components/Skeleton';
 import { apiRequest, ApiError } from '../lib/api';
 import { formatCurrency } from '../lib/format';
 
@@ -54,6 +55,7 @@ const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
 };
 
 export function SaasAdminPage() {
+  const [initialLoading, setInitialLoading] = useState(true);
   const [metrics, setMetrics] = useState<PlatformMetrics | null>(null);
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [restaurants, setRestaurants] = useState<PlatformRestaurant[]>([]);
@@ -73,6 +75,8 @@ export function SaasAdminPage() {
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Error cargando panel SaaS.');
+    } finally {
+      setInitialLoading(false);
     }
   }, []);
 
@@ -97,6 +101,14 @@ export function SaasAdminPage() {
       setError(err instanceof ApiError ? err.message : 'No se pudo cambiar el estado.');
     }
   };
+
+  if (initialLoading) {
+    return (
+      <StaffShell>
+        <StaffScreenSkeleton title="Cargando el panel SaaS" />
+      </StaffShell>
+    );
+  }
 
   return (
     <StaffShell>
