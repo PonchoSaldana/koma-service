@@ -3,7 +3,13 @@ import { z } from 'zod';
 import { requireStaffAuth } from '../../shared/middleware/auth-middleware';
 import { ValidationError } from '../../shared/errors';
 import { parseUuid } from '../../shared/validation/uuid';
+import { createRateLimiter } from '../../shared/middleware/rate-limit';
 import { onboardRestaurant } from '../onboarding/repository';
+import {
+  listPlatformContactMessages,
+  submitContactMessage,
+  updatePlatformContactMessage,
+} from './contact-messages/repository';
 import {
   createSubscriptionPlan,
   getPlatformAggregatedMetrics,
@@ -41,7 +47,87 @@ const statusSchema = z.object({
   status: z.enum(['pending', 'active', 'suspended', 'cancelled']),
 });
 
+const contactMessageSchema = z.object({
+  full_name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(255),
+  phone: z.string().trim().max(32).optional().or(z.literal('')),
+  restaurant_name: z.string().trim().max(180).optional().or(z.literal('')),
+  message: z.string().trim().min(10).max(2000),
+  consent_to_contact: z.literal(true),
+  website: z.string().max(200).optional(),
+});
+
+const contactMessageStatusSchema = z.object({
+  status: z.enum(['new', 'read', 'closed']),
+});
+
+const contactMessageLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 5,
+  keyPrefix: 'public_contact_message',
+});
+
 export const platformRouter = Router();
+
+platformRouter.post(
+  '/api/public/contact',
+  contactMessageLimiter,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = contactMessageSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ValidationError('Revisa los datos del formulario de contacto');
+      }
+
+      // Campo trampa para filtrar bots sin revelar su detección al remitente.
+      if (!parsed.data.website?.trim()) {
+        await submitContactMessage(parsed.data);
+      }
+      res.status(201).json({ ok: true, message: 'Recibimos tu mensaje. Te contactaremos pronto.' });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+platformRouter.get(
+  '/api/platform/contact-messages',
+  requireStaffAuth(['platform_admin']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const messages = await listPlatformContactMessages(req.staffContext!.user_id);
+      res.status(200).json({ messages });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+platformRouter.patch(
+  '/api/platform/contact-messages/:id',
+  requireStaffAuth(['platform_admin']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = contactMessageStatusSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ValidationError('Estado de mensaje inválido');
+      }
+      const messageId = parseUuid(req.params.id, 'contact_message_id');
+      const message = await updatePlatformContactMessage(
+        messageId,
+        parsed.data.status,
+        req.staffContext!.user_id
+      );
+      if (!message) {
+        res.status(404).json({ message: 'Mensaje de contacto no encontrado.' });
+        return;
+      }
+      res.status(200).json({ message });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
 
 platformRouter.get(
   '/api/platform/plans',

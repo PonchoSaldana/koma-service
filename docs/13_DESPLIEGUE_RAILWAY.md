@@ -74,6 +74,8 @@ Configura un secreto nuevo directamente en Railway. No lo escribas en este docum
 
 No configures `VITE_API_BASE_URL` para el despliegue combinado: el cliente usa rutas relativas del mismo origen. El `CORS_ORIGIN` exacto debe coincidir con el dominio para evitar fallos si luego se separa el frontend.
 
+La bandeja de contacto usa la migración `014_platform_contact_messages.sql`. Aplícala una sola vez en PostgreSQL antes de desplegar la versión que agrega el formulario y la sección **Mensajes de contacto** en `/saas`.
+
 ## 5. Crear el primer Superadmin
 
 Hazlo desde tu computadora, con el TCP Proxy temporalmente activo y la URL administrativa en una variable local. El script acepta esa variable sin guardarla en el servicio de Koma:
