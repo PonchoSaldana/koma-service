@@ -94,6 +94,7 @@ export function ClientMenuPage() {
 
   const [booting, setBooting] = useState(true);
   const [bootError, setBootError] = useState<string | null>(null);
+  const [bootErrorTitle, setBootErrorTitle] = useState('No se pudo abrir la mesa');
   const [tableName, setTableName] = useState('Mesa');
   const [tab, setTab] = useState<'menu' | 'orders' | 'bill'>('menu');
 
@@ -164,7 +165,21 @@ export function ClientMenuPage() {
         );
         if (cancelled) return;
         setTableName(scan.table.name);
-        await Promise.all([loadMenu(), loadOrders()]);
+        try {
+          await loadMenu();
+        } catch (err) {
+          if (!cancelled) {
+            setBootErrorTitle('No se pudo cargar el menú');
+            setBootError(err instanceof ApiError ? err.message : 'No se pudo cargar el menú del restaurante.');
+          }
+          return;
+        }
+
+        try {
+          await loadOrders();
+        } catch {
+          if (!cancelled) setToast('No se pudieron cargar tus pedidos anteriores. Actualiza la página para volver a intentarlo.');
+        }
       } catch (err) {
         if (!cancelled) {
           setBootError(err instanceof ApiError ? err.message : 'No se pudo abrir la mesa.');
@@ -417,7 +432,7 @@ export function ClientMenuPage() {
       <div className="min-h-screen bg-[#F3F2F0] flex items-center justify-center p-6">
         <div className="koma-card max-w-sm w-full rounded-3xl p-6 text-center space-y-3">
           <img src="/brand/koma-black.webp" alt="Koma" className="mx-auto h-12 w-12 rounded-2xl object-cover" />
-          <h1 className="font-display text-lg font-bold">No se pudo abrir la mesa</h1>
+          <h1 className="font-display text-lg font-bold">{bootErrorTitle}</h1>
           <p className="text-sm text-[#5A5D62]">{bootError}</p>
         </div>
       </div>

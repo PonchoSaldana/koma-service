@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import {
@@ -14,12 +14,10 @@ import {
   Lock,
 } from 'lucide-react';
 import { KomaLogo } from '../components/KomaLogo';
-
-type DemoTab = 'cliente' | 'mesero' | 'cocina';
+import celPhone from '../../../assets/koma/logos/cel.png';
 
 export function LandingPage() {
   const heroRef = useRef<HTMLDivElement | null>(null);
-  const [demoTab, setDemoTab] = useState<DemoTab>('cliente');
 
   useEffect(() => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -125,124 +123,16 @@ export function LandingPage() {
               </div>
             </div>
 
-            {/* Simulador interactivo en vivo */}
-            <div className="lg:col-span-6">
-              <div className="hero-stagger koma-glass space-y-4 rounded-3xl p-4 will-change-transform sm:space-y-5 sm:p-6">
-                <div className="flex flex-col items-stretch gap-3 border-b border-[#E5E4E0] pb-4 min-[480px]:flex-row min-[480px]:items-center min-[480px]:justify-between">
-                  <div className="flex items-center gap-3">
-                    <img
-                      src="/brand/koma-orange.webp"
-                      alt="Koma"
-                      className="h-10 w-10 rounded-xl object-cover"
-                    />
-                    <div>
-                      <p className="font-display text-sm font-bold text-[#18181B]">
-                        Mesa Terraza 4
-                      </p>
-                      <p className="text-xs text-[#52525B]">Mesa activa · 3 comensales</p>
-                    </div>
-                  </div>
-
-                  <div role="group" aria-label="Vista previa de Koma" className="flex w-full rounded-xl border border-[#E5E4E0] bg-[#F9F8F6] p-1 min-[480px]:w-auto">
-                    {(
-                      [
-                        { id: 'cliente', label: 'Cliente' },
-                        { id: 'mesero', label: 'Mesero' },
-                        { id: 'cocina', label: 'Cocina' },
-                      ] as const
-                    ).map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setDemoTab(t.id)}
-                        aria-pressed={demoTab === t.id}
-                        className={`min-h-[36px] flex-1 cursor-pointer rounded-lg px-2 text-xs font-semibold transition-colors min-[480px]:flex-none min-[480px]:px-3 ${
-                          demoTab === t.id
-                            ? 'bg-[#18181B] text-white'
-                            : 'text-[#52525B] hover:text-[#18181B]'
-                        }`}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {demoTab === 'cliente' && (
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#E5E4E0] bg-[#F9F8F6] p-3 sm:p-3.5">
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold">2× Tacos al Pastor</p>
-                        <p className="text-xs text-[#52525B]">Con piña · Pedido #104</p>
-                      </div>
-                      <span className="shrink-0 rounded-full border border-[#D97706]/25 bg-[#D97706]/10 px-2.5 py-1 text-[11px] font-semibold text-[#D97706] sm:px-3 sm:text-xs">
-                        En cocina
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#E5E4E0] bg-[#F9F8F6] p-3 sm:p-3.5">
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold">1× Agua de Horchata</p>
-                        <p className="text-xs text-[#52525B]">Sin hielo · Pedido #105</p>
-                      </div>
-                      <span className="shrink-0 rounded-full border border-[#16A34A]/25 bg-[#16A34A]/10 px-2.5 py-1 text-[11px] font-semibold text-[#16A34A] sm:px-3 sm:text-xs">
-                        Listo
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#18181B] p-3.5 text-white sm:p-4">
-                      <div>
-                        <p className="text-xs text-white/70">Total de la mesa (IVA incluido)</p>
-                        <p className="font-display text-xl font-extrabold">$245.00 MXN</p>
-                      </div>
-                      <span className="rounded-xl bg-[#E85D2A] px-4 py-2 text-xs font-semibold">
-                        Pedir la cuenta
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {demoTab === 'mesero' && (
-                  <div className="space-y-3">
-                    <div className="rounded-2xl bg-[#FFF3EE] border border-[#E85D2A]/25 p-4 flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-xs font-semibold text-[#C94A1C]">Nuevo pedido de mesa</p>
-                        <p className="text-sm font-bold text-[#18181B]">
-                          Pedido #106 · 1× Quesadilla de Birria
-                        </p>
-                      </div>
-                      <span className="rounded-xl bg-[#E85D2A] px-3.5 py-2 text-xs font-semibold text-white">
-                        Enviar a cocina
-                      </span>
-                    </div>
-                    <div className="rounded-2xl bg-[#F9F8F6] border border-[#E5E4E0] p-4 flex items-center justify-between">
-                      <div>
-                        <p className="text-xs font-semibold text-[#2563EB]">Mesa ocupada</p>
-                        <p className="text-sm font-bold">Por cobrar: $245.00</p>
-                      </div>
-                      <span className="rounded-full bg-[#2563EB]/10 px-3 py-1 text-xs font-semibold text-[#2563EB]">
-                        Cuenta abierta
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {demoTab === 'cocina' && (
-                  <div className="space-y-3">
-                    <div className="rounded-2xl bg-[#F9F8F6] border border-[#E5E4E0] p-4 space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <span className="font-display text-sm font-bold">Pedido #104 · Mesa 4</span>
-                        <span className="rounded-full bg-[#D97706]/10 px-2.5 py-0.5 text-xs font-semibold text-[#D97706]">
-                          Hace 4 min
-                        </span>
-                      </div>
-                      <p className="text-sm text-[#18181B]">2× Tacos al Pastor (sin cebolla)</p>
-                      <div className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] px-3.5 py-2 text-xs font-semibold text-white">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Marcar listo
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
+            {/* Vista real del menú móvil */}
+            <div className="hero-stagger relative flex items-center justify-center lg:col-span-6">
+              <div aria-hidden="true" className="absolute inset-x-[12%] top-[12%] h-[72%] rounded-full bg-[#FFF3EE] blur-3xl" />
+              <img
+                src={celPhone}
+                alt="Vista del menú digital de Koma en un teléfono móvil"
+                className="relative z-10 h-auto max-h-[500px] w-full max-w-[360px] object-contain drop-shadow-[0_28px_35px_rgba(24,24,27,0.14)] sm:max-h-[640px] sm:max-w-[420px] lg:max-h-[720px]"
+                loading="eager"
+                fetchPriority="high"
+              />
             </div>
           </div>
         </section>

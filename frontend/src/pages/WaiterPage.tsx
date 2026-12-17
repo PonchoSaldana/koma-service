@@ -52,6 +52,8 @@ export function WaiterPage() {
   const [productSearch, setProductSearch] = useState('');
   const [sendingOrder, setSendingOrder] = useState(false);
   const [payAmount, setPayAmount] = useState('');
+  const [paymentMode, setPaymentMode] = useState<'full' | 'partial'>('full');
+  const [tipEnabled, setTipEnabled] = useState(false);
   const [tipAmount, setTipAmount] = useState('0');
   const [payMethod, setPayMethod] = useState<'cash' | 'card' | 'transfer' | 'other'>('cash');
   const [cancelTargetId, setCancelTargetId] = useState<string | null>(null);
@@ -147,6 +149,9 @@ export function WaiterPage() {
       });
       setActiveBill(res.bill);
       setPayAmount(String(res.bill.amount_pending));
+      setPaymentMode('full');
+      setTipEnabled(false);
+      setTipAmount('0');
     } catch (err) {
       setFeedback(err instanceof ApiError ? err.message : 'No se pudo abrir la cuenta.');
     }
@@ -198,12 +203,23 @@ export function WaiterPage() {
     return sum + Number(product?.price || 0) * quantity;
   }, 0);
   const selectedOrderCount = Object.values(orderQuantities).reduce((sum, quantity) => sum + quantity, 0);
+  const selectedPaymentAmount = paymentMode === 'full'
+    ? Number(activeBill?.amount_pending || 0)
+    : Number.parseFloat(payAmount) || 0;
+  const selectedTipAmount = tipEnabled ? Number.parseFloat(tipAmount) || 0 : 0;
 
   const handleRecordPayment = async () => {
     if (!activeBill) return;
-    const amount = parseFloat(payAmount);
-    const tip = parseFloat(tipAmount || '0');
-    if (!Number.isFinite(amount) || amount <= 0) return;
+    const amount = paymentMode === 'full' ? Number(activeBill.amount_pending) : parseFloat(payAmount);
+    const tip = tipEnabled ? parseFloat(tipAmount || '0') : 0;
+    if (!Number.isFinite(amount) || amount <= 0 || amount > Number(activeBill.amount_pending)) {
+      setFeedback('Indica un importe válido que no supere el saldo pendiente.');
+      return;
+    }
+    if (tipEnabled && (!Number.isFinite(tip) || tip <= 0)) {
+      setFeedback('Indica un importe de propina válido.');
+      return;
+    }
 
     try {
       const res = await apiRequest<{ bill: BillDetail }>(
@@ -220,6 +236,9 @@ export function WaiterPage() {
       );
       setActiveBill(res.bill);
       setPayAmount(String(res.bill.amount_pending));
+      setPaymentMode('full');
+      setTipEnabled(false);
+      setTipAmount('0');
       setFeedback('Pago registrado.');
       await loadAll();
     } catch (err) {
@@ -490,27 +509,86 @@ export function WaiterPage() {
 
             {Number(activeBill.amount_pending) > 0 && (
               <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
+                <fieldset>
+                  <legend className="mb-2 text-xs font-semibold text-[#52525B]">¿Cómo pagarán la cuenta?</legend>
+                  <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[#F3F2F0] p-1">
+                    <button
+                      type="button"
+                      aria-pressed={paymentMode === 'full'}
+                      onClick={() => {
+                        setPaymentMode('full');
+                        setPayAmount(String(activeBill.amount_pending));
+                      }}
+                      className={`min-h-10 rounded-xl px-2 text-xs font-semibold transition-colors ${paymentMode === 'full' ? 'bg-white text-[#18181B] shadow-sm' : 'text-[#52525B]'}`}
+                    >
+                      Todo junto
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={paymentMode === 'partial'}
+                      onClick={() => {
+                        setPaymentMode('partial');
+                        setPayAmount('');
+                      }}
+                      className={`min-h-10 rounded-xl px-2 text-xs font-semibold transition-colors ${paymentMode === 'partial' ? 'bg-white text-[#18181B] shadow-sm' : 'text-[#52525B]'}`}
+                    >
+                      Pago por partes
+                    </button>
+                  </div>
+                </fieldset>
+
+                {paymentMode === 'full' ? (
+                  <div className="rounded-xl border border-[#E5E3DF] bg-white px-3 py-2.5 text-sm">
+                    <span className="text-[#52525B]">Se cobrará el saldo completo: </span>
+                    <strong>{formatCurrency(activeBill.amount_pending)}</strong>
+                  </div>
+                ) : (
                   <div>
-                    <label className="block text-xs font-medium mb-1">Monto a cobrar</label>
+                    <label htmlFor="partial-payment-amount" className="mb-1 block text-xs font-medium">Importe de este pago</label>
                     <input
+                      id="partial-payment-amount"
                       type="number"
+                      min="0.01"
+                      max={activeBill.amount_pending}
                       step="0.01"
+                      inputMode="decimal"
                       value={payAmount}
                       onChange={(e) => setPayAmount(e.target.value)}
-                      className="w-full min-h-[42px] rounded-xl border border-[#E5E3DF] px-3 text-sm"
+                      placeholder={`Máximo ${formatCurrency(activeBill.amount_pending)}`}
+                      className="min-h-[42px] w-full rounded-xl border border-[#E5E3DF] px-3 text-sm"
                     />
                   </div>
-                  <div>
-                    <label className="block text-xs font-medium mb-1">Propina (opcional)</label>
+                )}
+
+                <div className="rounded-2xl border border-[#E5E3DF] p-3">
+                  <label className="flex min-h-8 cursor-pointer items-center gap-2 text-sm font-semibold">
                     <input
-                      type="number"
-                      step="0.01"
-                      value={tipAmount}
-                      onChange={(e) => setTipAmount(e.target.value)}
-                      className="w-full min-h-[42px] rounded-xl border border-[#E5E3DF] px-3 text-sm"
+                      type="checkbox"
+                      checked={tipEnabled}
+                      onChange={(e) => setTipEnabled(e.target.checked)}
+                      className="h-4 w-4 accent-[#E85D2A]"
                     />
-                  </div>
+                    ¿Dejarán propina?
+                  </label>
+                  {tipEnabled && (
+                    <div className="mt-2">
+                      <label htmlFor="payment-tip-amount" className="mb-1 block text-xs font-medium text-[#52525B]">Importe de propina</label>
+                      <div className="relative">
+                        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#71717A]">$</span>
+                        <input
+                          id="payment-tip-amount"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          inputMode="decimal"
+                          value={tipAmount}
+                          onChange={(e) => setTipAmount(e.target.value)}
+                          className="min-h-[42px] w-full rounded-xl border border-[#E5E3DF] pl-7 pr-3 text-sm"
+                        />
+                      </div>
+                      <p className="mt-1 text-[11px] text-[#71717A]">La propina se registra aparte del consumo.</p>
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -527,12 +605,17 @@ export function WaiterPage() {
                   </select>
                 </div>
 
+                <div className="flex items-center justify-between rounded-xl bg-[#FFF3EE] px-3 py-2.5 text-sm">
+                  <span className="text-[#52525B]">Total a recibir</span>
+                  <strong>{formatCurrency(selectedPaymentAmount + selectedTipAmount)}</strong>
+                </div>
+
                 <button
                   type="button"
                   onClick={handleRecordPayment}
                   className="w-full min-h-[44px] rounded-2xl bg-[#E85D2A] text-white text-sm font-semibold cursor-pointer"
                 >
-                  Registrar pago
+                  Registrar {paymentMode === 'full' ? 'pago completo' : 'pago parcial'}
                 </button>
               </div>
             )}
